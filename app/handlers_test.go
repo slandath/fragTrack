@@ -12,15 +12,15 @@ import (
 
 // TestHandlerFlow drives the HTTP surface in-process (no sockets, which
 // the sandbox forbids) through the recorder: auth gate, alphabetical
-// listing, POST refresh, and the SSE stream to completion.
+// listing, bookmark add, and bookmark delete.
 func TestHandlerFlow(t *testing.T) {
 	s := newTestStore(t)
 	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
-	links := []RetailerLink{{ID: "l1", Retailer: "FragranceNet", URL: "https://example.com/a"}}
+	links := []BookmarkLink{{ID: "l1", Label: "Amazon", URL: "https://example.com/a"}}
 	if err := s.CreateFragrance(f, links); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	srv := newServer(s, &fakeFetcher{minor: 11000}, mustTemplates())
+	srv := newServer(s, mustTemplates())
 	handler := requireSecret("s3cret", srv.routes())
 
 	call := func(method, target string) *httptest.ResponseRecorder {
@@ -36,47 +36,29 @@ func TestHandlerFlow(t *testing.T) {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
 	}
 
-	// Buy view shows it with the never-checked label.
+	// Buy view shows the bookmark label and link.
 	rec = call(http.MethodGet, "/buy")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "no check yet") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Amazon") {
 		t.Fatalf("buy: %d %s", rec.Code, rec.Body.String())
 	}
-
-	// Start a refresh; then drain its SSE stream to completion.
-	rec = call(http.MethodPost, "/api/fragrances/f1/refresh-prices")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"jobId"`) {
-		t.Fatalf("refresh: %d %s", rec.Code, rec.Body.String())
-	}
-	body := rec.Body.String()
-	jobID := strings.TrimPrefix(body, `{"jobId":"`)
-	jobID = strings.TrimSuffix(jobID, `"}`+"\n")
-	rec = call(http.MethodGet, "/api/refreshes/"+jobID+"/events")
-	// The handler returns after the terminal complete event once the
-	// synchronous refresh finishes; with a fake fetcher this is fast.
-	if rec.Code != http.StatusOK {
-		t.Fatalf("events: %d", rec.Code)
-	}
-	if !strings.Contains(rec.Body.String(), "complete") || !strings.Contains(rec.Body.String(), `"status":"ok"`) {
-		t.Fatalf("events body: %s", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), "https://example.com/a") {
+		t.Fatalf("buy missing bookmark URL: %s", rec.Body.String())
 	}
 
-	// The stored snapshot now reads confirmed.
-	rec = call(http.MethodGet, "/buy")
-	if !strings.Contains(rec.Body.String(), "confirmed") {
-		t.Fatalf("buy after refresh missing confirmed: %s", rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), "$110.00") {
-		t.Fatalf("buy after refresh missing price: %s", rec.Body.String())
+	// Detail page shows the bookmark with a remove action.
+	rec = call(http.MethodGet, "/fragrance/f1")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Amazon") {
+		t.Fatalf("detail: %d %s", rec.Code, rec.Body.String())
 	}
 }
 
 func TestLinkManagementHandlers(t *testing.T) {
 	s := newTestStore(t)
 	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
-	if err := s.CreateFragrance(f, []RetailerLink{{ID: "l1", Retailer: "FragranceNet", URL: "https://example.com/a"}}); err != nil {
+	if err := s.CreateFragrance(f, []BookmarkLink{{ID: "l1", Label: "Amazon", URL: "https://example.com/a"}}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	srv := newServer(s, &fakeFetcher{minor: 1}, mustTemplates())
+	srv := newServer(s, mustTemplates())
 	handler := requireSecret("s3cret", srv.routes())
 
 	call := func(method, target string, form url.Values) *httptest.ResponseRecorder {
@@ -92,10 +74,10 @@ func TestLinkManagementHandlers(t *testing.T) {
 		return rec
 	}
 
-	// Add a second retailer link to the existing fragrance.
+	// Add a second bookmark to the existing fragrance.
 	rec := call(http.MethodPost, "/fragrances/f1/links", url.Values{
-		"retailer": {"FragranceX"},
-		"url":      {"https://example.com/b"},
+		"label": {"Brand store"},
+		"url":   {"https://example.com/b"},
 	})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("add link: %d %s", rec.Code, rec.Body.String())
@@ -105,10 +87,23 @@ func TestLinkManagementHandlers(t *testing.T) {
 		t.Fatalf("expected 2 links, got %+v", links)
 	}
 
+	// An exact-URL duplicate is a 409 and stores nothing new.
+	rec = call(http.MethodPost, "/fragrances/f1/links", url.Values{
+		"label": {"Same link again"},
+		"url":   {"https://example.com/b"},
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate url: %d %s", rec.Code, rec.Body.String())
+	}
+	links, _ = s.LinksForFragrance("f1")
+	if len(links) != 2 {
+		t.Fatalf("duplicate must not store: %+v", links)
+	}
+
 	// Remove one of them by id.
 	var secondID string
 	for _, l := range links {
-		if l.Retailer == "FragranceX" {
+		if l.Label == "Brand store" {
 			secondID = l.ID
 		}
 	}
@@ -117,17 +112,17 @@ func TestLinkManagementHandlers(t *testing.T) {
 		t.Fatalf("delete link: %d", rec.Code)
 	}
 	links, _ = s.LinksForFragrance("f1")
-	if len(links) != 1 || links[0].Retailer != "FragranceNet" {
+	if len(links) != 1 || links[0].Label != "Amazon" {
 		t.Fatalf("after delete: %+v", links)
 	}
 
-	// Unknown retailer and empty URL are rejected.
+	// Empty label and empty URL are rejected.
 	rec = call(http.MethodPost, "/fragrances/f1/links", url.Values{
-		"retailer": {"Nope"},
-		"url":      {"https://example.com/c"},
+		"label": {""},
+		"url":   {"https://example.com/c"},
 	})
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("unknown retailer: %d", rec.Code)
+		t.Fatalf("empty label: %d", rec.Code)
 	}
 }
 
@@ -145,12 +140,13 @@ func postForm(t *testing.T, handler http.Handler, method, target string, form ur
 	return rec
 }
 
-// TestCreateFragranceValidation pins issue #40: empty brand, bad size,
-// and garbage retailer URLs are rejected with feedback and store nothing.
+// TestCreateFragranceValidation pins the bookmark contract: empty brand,
+// bad size, missing label, and garbage URLs are rejected with feedback
+// and store nothing.
 func TestCreateFragranceValidation(t *testing.T) {
 	newSrv := func() (*sqliteStore, http.Handler) {
 		s := newTestStore(t)
-		srv := newServer(s, &fakeFetcher{minor: 1}, mustTemplates())
+		srv := newServer(s, mustTemplates())
 		return s, requireSecret("s3cret", srv.routes())
 	}
 
@@ -177,24 +173,34 @@ func TestCreateFragranceValidation(t *testing.T) {
 		t.Fatalf("size 0: %d %q", rec.Code, rec.Body.String())
 	}
 
-	// Garbage retailer URL alongside valid fields.
+	// Label without a valid URL is rejected.
 	s3, h3 := newSrv()
 	rec = postForm(t, h3, http.MethodPost, "/fragrances", url.Values{
 		"brand": {"Azzaro"}, "name": {"Chrome"}, "size_ml": {"100"},
-		"url_fragrancex.com": {"not-a-url"},
+		"label": {"Amazon"}, "url": {"not-a-url"},
 	})
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "url_fragrancex.com") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "url") {
 		t.Fatalf("bad url: %d %q", rec.Code, rec.Body.String())
 	}
 	if all, _ := s3.ListFragrances(nil); len(all) != 0 {
 		t.Fatalf("nothing must be stored: %+v", all)
 	}
 
+	// URL without a label is rejected.
+	_, h3b := newSrv()
+	rec = postForm(t, h3b, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Azzaro"}, "name": {"Chrome"}, "size_ml": {"100"},
+		"label": {""}, "url": {"https://example.com/a"},
+	})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "label") {
+		t.Fatalf("missing label: %d %q", rec.Code, rec.Body.String())
+	}
+
 	// Valid submission still succeeds.
 	s4, h4 := newSrv()
 	rec = postForm(t, h4, http.MethodPost, "/fragrances", url.Values{
 		"brand": {"Azzaro"}, "name": {"Chrome"}, "size_ml": {"100"},
-		"url_fragrancex.com": {"https://www.fragrancex.com/products/azzaro/chrome-cologne"},
+		"label": {"Amazon"}, "url": {"https://www.example.com/azzaro-chrome"},
 	})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("valid: %d %q", rec.Code, rec.Body.String())
@@ -204,7 +210,7 @@ func TestCreateFragranceValidation(t *testing.T) {
 		t.Fatalf("valid must store: %+v", all)
 	}
 	links, _ := s4.LinksForFragrance(all[0].ID)
-	if len(links) != 1 {
+	if len(links) != 1 || links[0].Label != "Amazon" {
 		t.Fatalf("valid link must store: %+v", links)
 	}
 
@@ -226,7 +232,7 @@ func TestCreateFragranceValidation(t *testing.T) {
 
 	// addLink with non-URL is rejected.
 	rec = postForm(t, h5, http.MethodPost, "/fragrances/"+seeded[0].ID+"/links", url.Values{
-		"retailer": {"FragranceX"}, "url": {"junk"},
+		"label": {"Amazon"}, "url": {"junk"},
 	})
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "url") {
 		t.Fatalf("addLink junk: %d %q", rec.Code, rec.Body.String())
@@ -234,7 +240,7 @@ func TestCreateFragranceValidation(t *testing.T) {
 
 	// URL with credentials is rejected.
 	rec = postForm(t, h5, http.MethodPost, "/fragrances/"+seeded[0].ID+"/links", url.Values{
-		"retailer": {"FragranceX"}, "url": {"https://user:pass@www.fragrancex.com/p"},
+		"label": {"Amazon"}, "url": {"https://user:pass@example.com/p"},
 	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("credentials url: %d %q", rec.Code, rec.Body.String())
@@ -243,7 +249,7 @@ func TestCreateFragranceValidation(t *testing.T) {
 
 func TestHandlerAuthGate(t *testing.T) {
 	s := newTestStore(t)
-	srv := newServer(s, &fakeFetcher{minor: 1}, mustTemplates())
+	srv := newServer(s, mustTemplates())
 	handler := requireSecret("s3cret", srv.routes())
 	req := httptest.NewRequest(http.MethodGet, "/buy", nil)
 	rec := httptest.NewRecorder()

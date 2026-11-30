@@ -419,13 +419,31 @@ build CI has not already proven.
   has full read-write access. Accept that trade-off for a one-user
   tool; never widen it into accounts within this build.
 
-## Open Questions (for the owner)
+## Open Questions (for the owner) — Final grill record, 2026-11-28
 
-1. Playwright offline link-check script: wanted in this build, or
-   deferred until links actually go stale? Standing recommendation is
-   defer — the freshness statuses above are the staleness mechanism,
-   and the script is only worthwhile once stale links are observed
-   in practice.
+1. Playwright offline link-check script: **DEFERRED (Final)** — owner
+   accepted the standing recommendation. Freshness statuses remain the
+   staleness mechanism; revisit only once stale links are observed in
+   practice. Playwright stays last resort overall.
+
+## Pivot decisions (Final grill record, 2026-11-28) — price scraping abandoned
+
+2. Scraping removal boundary: **FULL REMOVAL (Final)** — owner chose
+   full removal over a narrower cut. Refresh endpoints, SSE, fetcher,
+   retailer configs, fixtures, price parsing, and price/freshness
+   columns go; links survive as freeform bookmarks.
+3. Bookmark shape: **LABEL + URL, BOTH FREEFORM (Final)** — owner
+   accepted the recommendation. Multiple links per fragrance allowed;
+   duplicates rejected by exact URL. URL field gets form validation
+   (must be a well-formed URL).
+4. Validation: **LABEL REQUIRED + DUAL CLIENT/SERVER CHECKS (Final)**
+   — owner chose label required (non-empty after trim) and validation
+   in both places: client-side alerts (required attributes, URL input)
+   for immediate feedback, server-side enforcement (http/https, host
+   required, no credentials, dedupe by exact URL) as the real gate.
+5. Issue disposition: **CLOSE #62, NARROW #36 (Final)** — owner
+   accepted: #62 closed as moot (no retailers to fetch), #36 stays
+   open with scope narrowed to the bookmark direction.
 
 Everything else is settled by the grill: Go with no ORM, SQLite on a
 volume with the Postgres fallback, fields, ordering, price shape,

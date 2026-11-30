@@ -39,16 +39,24 @@
           </div>
         </div>
         <p class="text-muted small mt-2">
-          Retailer links (paste once; leave one blank to skip a retailer)
+          Purchase bookmarks (optional — more can be added later from the buy view)
         </p>
-        {{ range .Retailers }}
         <div class="row g-2 mb-1">
-          <div class="col-md-3 py-1"><span class="text-muted">{{ .Name }}</span></div>
+          <div class="col-md-3">
+            <input class="form-control" name="label" placeholder="Label (e.g. Amazon)" />
+          </div>
           <div class="col-md-9">
-            <input class="form-control" name="url_{{ .Domain }}" placeholder="https://…" />
+            <input class="form-control" name="url" type="url" placeholder="https://…" />
           </div>
         </div>
-        {{ end }}
+        <div class="row g-2 mb-1">
+          <div class="col-md-3">
+            <input class="form-control" name="label" placeholder="Label (e.g. Brand store)" />
+          </div>
+          <div class="col-md-9">
+            <input class="form-control" name="url" type="url" placeholder="https://…" />
+          </div>
+        </div>
       </form>
 
       {{ if .Fragrances }}

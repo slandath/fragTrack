@@ -16,8 +16,8 @@
 
       <h1 class="h4">Buy mode</h1>
       <p class="text-muted">
-        Fragrances you do not own yet, listed alphabetically by brand and name. Tap compare to check
-        current prices across the retailers with pasted links.
+        Fragrances you do not own yet, listed alphabetically by brand and name. Paste
+        purchase links as bookmarks and click through when it is time to buy.
       </p>
 
       {{ if .Rows }} {{ range .Rows }}
@@ -28,35 +28,30 @@
             <span class="text-muted small">{{ .Fragrance.SizeMl }} ml</span>
           </div>
           <div class="mt-2">
-            <button class="btn btn-primary btn-sm" data-compare="{{ .Fragrance.ID }}">
-              Compare prices
-            </button>
             <a class="btn btn-link btn-sm" href="/fragrance/{{ .Fragrance.ID }}">Edit</a>
           </div>
           <div class="table-responsive mt-2">
-            <table class="table table-sm mb-0" data-rows="{{ .Fragrance.ID }}">
+            <table class="table table-sm mb-0">
               <thead>
                 <tr>
-                  <th>Retailer</th>
-                  <th>Price</th>
-                  <th>Freshness</th>
+                  <th>Label</th>
+                  <th>Link</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {{ $fid := .Fragrance.ID }} {{ range .Links }}
-                <tr data-retailer="{{ .Retailer }}">
-                  <td>{{ .Retailer }}</td>
-                  <td data-price-cell>{{ formatPrice . }}</td>
-                  <td data-fresh-cell>{{ rowStatus . }}</td>
+                <tr>
+                  <td>{{ .Label }}</td>
+                  <td class="text-break">
+                    <a href="{{ .URL }}" target="_blank" rel="noopener">{{ .URL }}</a>
+                  </td>
                   <td class="text-nowrap">
-                    {{ if .URL }}<a href="{{ .URL }}" target="_blank" rel="noopener">Open</a>{{ end
-                    }}
                     <form
                       method="post"
                       action="/fragrances/{{ $fid }}/links/{{ .ID }}/delete"
                       class="d-inline"
-                      onsubmit="return confirm('Remove this retailer link?');"
+                      onsubmit="return confirm('Remove this bookmark?');"
                     >
                       <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
                     </form>
@@ -64,39 +59,33 @@
                 </tr>
                 {{ else }}
                 <tr>
-                  <td colspan="4" class="text-muted">
-                    No retailer links yet. <a href="/fragrance/{{ $fid }}">Add links</a>
+                  <td colspan="3" class="text-muted">
+                    No bookmarks yet. <a href="/fragrance/{{ $fid }}">Add links</a>
                   </td>
                 </tr>
                 {{ end }}
               </tbody>
             </table>
           </div>
-          <p
-            class="small text-muted mt-1 mb-0"
-            aria-live="polite"
-            data-status-line="{{ .Fragrance.ID }}"
-          ></p>
           <form method="post" action="/fragrances/{{ .Fragrance.ID }}/links" class="mt-2">
             <div class="row g-2 align-items-center">
-              <div class="col-auto">
-                <label class="visually-hidden" for="retailer-{{ .Fragrance.ID }}">Retailer</label>
-                <select
-                  class="form-select form-select-sm"
-                  id="retailer-{{ .Fragrance.ID }}"
-                  name="retailer"
-                >
-                  {{ range $.RetailerOptions }}
-                  <option value="{{ .Name }}">{{ .Name }}</option>
-                  {{ end }}
-                </select>
+              <div class="col-md-3">
+                <label class="visually-hidden" for="label-{{ .Fragrance.ID }}">Label</label>
+                <input
+                  class="form-control form-control-sm"
+                  id="label-{{ .Fragrance.ID }}"
+                  name="label"
+                  placeholder="Label (e.g. Amazon)"
+                  required
+                />
               </div>
               <div class="col">
-                <label class="visually-hidden" for="url-{{ .Fragrance.ID }}">Retailer URL</label>
+                <label class="visually-hidden" for="url-{{ .Fragrance.ID }}">URL</label>
                 <input
                   class="form-control form-control-sm"
                   id="url-{{ .Fragrance.ID }}"
                   name="url"
+                  type="url"
                   placeholder="https://…"
                   required
                 />
@@ -112,7 +101,6 @@
       <p class="text-muted">Everything is owned. Nothing to buy right now.</p>
       {{ end }}
     </div>
-    <script src="/static/app.js"></script>
   </body>
 </html>
 {{ end }}
