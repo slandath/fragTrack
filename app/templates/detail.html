@@ -12,7 +12,9 @@
   </head>
   <body>
     <div class="container py-3">
-      <nav class="mb-3"><a href="/buy">Buy mode</a> · <a href="/">List</a></nav>
+      <nav class="mb-3">
+        <a href="/buy">Buy mode</a> · <a href="/">Wish list</a> · <a href="/add">Add</a>
+      </nav>
 
       <h1 class="h4">{{ .Fragrance.Brand }} {{ .Fragrance.Name }}</h1>
       {{ template "refinfo" .Fragrance }}

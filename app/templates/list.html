@@ -4,7 +4,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Fragrance List — fragTrack</title>
+    <title>Wish List — fragTrack</title>
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
       rel="stylesheet"
@@ -12,182 +12,11 @@
   </head>
   <body>
     <div class="container py-3">
-      <nav class="mb-3"><a href="/buy">Buy mode</a> · <a href="/">List</a></nav>
+      <nav class="mb-3">
+        <a href="/buy">Buy mode</a> · <a href="/">Wish list</a> · <a href="/add">Add</a>
+      </nav>
 
-      <h1 class="h4">Fragrance list</h1>
-
-      <h2 class="h6 mt-4">Add a fragrance</h2>
-      <form method="post" action="/fragrances" data-bookmark-form>
-        <div class="row g-2 mb-1">
-          <div class="col-md-12 position-relative">
-            <input
-              class="form-control"
-              id="fragrance-search"
-              placeholder="Search 10ML for a fragrance… (optional)"
-              autocomplete="off"
-            />
-            <div
-              id="fragrance-results"
-              class="list-group position-absolute w-100"
-              style="z-index: 10"
-            ></div>
-          </div>
-        </div>
-        <p class="text-muted small mb-1">
-          Lookup data:
-          <a href="https://10ml.com/perfume-api" target="_blank" rel="noopener"
-            >10ML Fragrance Index</a
-          >
-        </p>
-        <script>
-          (function () {
-            const input = document.getElementById("fragrance-search");
-            const box = document.getElementById("fragrance-results");
-            const form = document.querySelector("[data-bookmark-form]");
-            const setRef = (name, value) => {
-              const el = form.querySelector('input[name="' + name + '"]');
-              if (el) el.value = value || "";
-            };
-            let timer = null;
-            let seq = 0;
-            input.addEventListener("input", () => {
-              clearTimeout(timer);
-              const q = input.value.trim();
-              if (q.length < 3) {
-                box.innerHTML = "";
-                return;
-              }
-              const mine = ++seq;
-              timer = setTimeout(async () => {
-                let results = [];
-                try {
-                  const resp = await fetch(
-                    "https://mcp.10ml.com/api/v1/perfumes?q=" + encodeURIComponent(q) + "&limit=6",
-                  );
-                  if (resp.ok) {
-                    const data = await resp.json();
-                    results = data.results || [];
-                  }
-                } catch (e) {
-                  results = [];
-                }
-                if (mine !== seq) return;
-                box.innerHTML = "";
-                for (const r of results) {
-                  const a = document.createElement("button");
-                  a.type = "button";
-                  a.className = "list-group-item list-group-item-action";
-                  a.textContent = r.name + " — " + r.house + (r.year ? " (" + r.year + ")" : "");
-                  a.addEventListener("click", () => {
-                    form.querySelector('input[name="brand"]').value = r.house || "";
-                    form.querySelector('input[name="name"]').value = r.name || "";
-                    setRef("accords", (r.accords || []).join(", "));
-                    setRef("ten_ml_id", r.id);
-                    setRef("frag_year", r.year ? String(r.year) : "");
-                    setRef("gender", r.gender);
-                    setRef("family", r.family);
-                    setRef("key_notes", (r.key_notes || []).join(", "));
-                    setRef("character", r.character);
-                    const refLinks = r.links || [];
-                    const tryLink = refLinks.find((l) => l.type === "try") || refLinks[0];
-                    setRef("info_url", tryLink ? tryLink.url : "");
-                    box.innerHTML = "";
-                  });
-                  box.appendChild(a);
-                }
-              }, 300);
-            });
-            document.addEventListener("click", (e) => {
-              if (!box.contains(e.target) && e.target !== input) {
-                seq++;
-                box.innerHTML = "";
-              }
-            });
-            // A hand edit after picking a match must not keep that
-            // match's reference data: clear it so a renamed fragrance
-            // never stores another fragrance's data.
-            const refNames = [
-              "accords",
-              "ten_ml_id",
-              "frag_year",
-              "gender",
-              "family",
-              "key_notes",
-              "character",
-              "info_url",
-            ];
-            for (const name of ["brand", "name"]) {
-              form.querySelector('input[name="' + name + '"]').addEventListener("input", () => {
-                for (const ref of refNames) {
-                  setRef(ref, "");
-                }
-              });
-            }
-          })();
-        </script>
-        <div class="row g-2">
-          <div class="col-md-3">
-            <input class="form-control" name="brand" placeholder="Brand" required />
-          </div>
-          <div class="col-md-3">
-            <input class="form-control" name="name" placeholder="Name" required />
-          </div>
-          <div class="col-md-2">
-            <input class="form-control" type="number" name="size_ml" placeholder="Size (ml)" />
-          </div>
-          <div class="col-md-2">
-            <select class="form-select" name="owned">
-              <option value="false">Not owned</option>
-              <option value="true">Owned</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <button class="btn btn-primary w-100" type="submit">Add</button>
-          </div>
-        </div>
-        <script>
-          document.querySelector("[data-bookmark-form]").addEventListener("submit", (e) => {
-            const labels = e.target.querySelectorAll('input[name="label"]');
-            const urls = e.target.querySelectorAll('input[name="url"]');
-            for (let i = 0; i < urls.length; i++) {
-              const label = labels[i] ? labels[i].value.trim() : "";
-              const url = urls[i] ? urls[i].value.trim() : "";
-              if ((label === "") !== (url === "")) {
-                e.preventDefault();
-                alert("Each bookmark needs both a label and a URL, or leave the row blank.");
-                return;
-              }
-            }
-          });
-        </script>
-        <input type="hidden" name="accords" />
-        <input type="hidden" name="ten_ml_id" />
-        <input type="hidden" name="frag_year" />
-        <input type="hidden" name="gender" />
-        <input type="hidden" name="family" />
-        <input type="hidden" name="key_notes" />
-        <input type="hidden" name="character" />
-        <input type="hidden" name="info_url" />
-        <p class="text-muted small mt-2">
-          Purchase bookmarks (optional — more can be added later from the buy view)
-        </p>
-        <div class="row g-2 mb-1">
-          <div class="col-md-3">
-            <input class="form-control" name="label" placeholder="Label (e.g. Amazon)" />
-          </div>
-          <div class="col-md-9">
-            <input class="form-control" name="url" type="url" placeholder="https://…" />
-          </div>
-        </div>
-        <div class="row g-2 mb-1">
-          <div class="col-md-3">
-            <input class="form-control" name="label" placeholder="Label (e.g. Brand store)" />
-          </div>
-          <div class="col-md-9">
-            <input class="form-control" name="url" type="url" placeholder="https://…" />
-          </div>
-        </div>
-      </form>
+      <h1 class="h4">Wish list</h1>
 
       {{ if .Fragrances }}
       <table class="table mt-4">
@@ -225,7 +54,7 @@
         </tbody>
       </table>
       {{ else }}
-      <p class="text-muted mt-4">No fragrances yet. Add one above.</p>
+      <p class="text-muted mt-4">No fragrances yet. <a href="/add">Add one</a>.</p>
       {{ end }}
     </div>
   </body>
