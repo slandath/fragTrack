@@ -23,7 +23,8 @@ One Go process serves the pages and stores the data. There is no price tracking,
 ## Run Locally
 
 ```sh
-APP_SECRET=change-me DATA_PATH=./data/fragtrack.db go run ./app
+cd app
+APP_SECRET=change-me DATA_PATH=./data/fragtrack.db go run .
 ```
 
 Visit `http://localhost:3000/?key=change-me` once (the secret becomes a cookie). All routes except `GET /healthz` return 401 without it.
@@ -32,12 +33,12 @@ Visit `http://localhost:3000/?key=change-me` once (the secret becomes a cookie).
 | ------------ | -------- | ----------------------------------------------------------------------------------- |
 | `APP_SECRET` | Yes      | Shared secret gating every non-health route.                                        |
 | `PORT`       | No       | Server port; default `3000`.                                                        |
-| `DATA_PATH`  | No       | SQLite file path; default `./data/fragtrack.db`. On Railway, mount the volume here. |
-| `BACKUP_DIR` | No       | Timestamped copies go here (default `<data dir>/backups`). Empty disables.          |
+| `DATA_PATH`  | No       | SQLite file path; default `./data/fragtrack.db`. On Railway, mount the volume at the data directory (e.g. `/app/data`) and point `DATA_PATH` at the file inside it. |
+| `BACKUP_DIR` | No       | Timestamped copies go here (default `<data dir>/backups`). An empty value still falls back to the default; backups cannot be disabled via the environment. |
 
 ## Data
 
-One SQLite file in WAL mode. Schema version lives in `meta(version)` (current: 4); a newer-version database refuses to start. Evolution is additive-only: new tables and nullable-or-defaulted columns under the startup script.
+One SQLite file in WAL mode. Schema version lives in `meta(version)` (current: 4); a newer-version database refuses to start. Evolution is additive-only: new tables and nullable-or-defaulted columns under the startup script. The one exception is the version 1 to 2 migration, which drops the old price/timestamp/status columns and deletes duplicate links — back up the database before starting an app build that upgrades a version 1 database.
 
 - Each backup checkpoints (`PRAGMA wal_checkpoint`) first, so the copy is self-contained. An uncheckpointed copy is not a backup.
 - Restore: stop, copy back to `DATA_PATH`, start. Pull off Railway: `railway volume files download /backups ./backups`.
@@ -45,10 +46,11 @@ One SQLite file in WAL mode. Schema version lives in `meta(version)` (current: 4
 ## Quality Gates
 
 ```sh
-go build ./...   # from app/
-go vet ./...     # from app/
-gofmt -l app     # must report no files
-go test ./...    # from app/
+cd app
+go build ./...
+go vet ./...
+gofmt -l .   # must report no files
+go test ./...
 ```
 
 GitHub Actions runs the same four jobs on every PR (see `.github/workflows/go.yml`). Branch protection requires all checks green. PR Environments give per-PR previews — check health plus one add/delete round-trip before merging.
