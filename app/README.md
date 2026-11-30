@@ -24,7 +24,7 @@ One SQLite file (WAL). Each backup checkpoints (`PRAGMA wal_checkpoint`) first, 
 
 Schema version lives in `meta(version)` (current: 3). Version 2 migrated the old price-tracking tables to bookmarks: retailer names became freeform labels, price/freshness columns were dropped (history discarded by owner decision), exact-URL duplicates are rejected. Version 3 added the optional accords reference column. A newer-version DB refuses to start.
 
-The add-fragrance form offers an optional 10ML lookup (browser calls `mcp.10ml.com` directly, no key): picking a match fills brand, name, and accords. No image comes back from that API, so none is stored.
+The add-fragrance form offers an optional 10ML lookup (browser calls `mcp.10ml.com` directly, no key): picking a match fills brand, name, accords, year, gender, family, key notes, the character blurb, and the 10ML link. No image comes back from that API, so none is stored. The stored reference data renders in a collapsed "10ML info" panel on the list and detail pages. Renaming a fragrance clears its reference copy so it never shows another fragrance's data.
 
 ## Bookmarks
 
