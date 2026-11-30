@@ -214,6 +214,19 @@ func TestCreateFragranceValidation(t *testing.T) {
 		t.Fatalf("valid link must store: %+v", links)
 	}
 
+	// Two pairs sharing one URL are a 409 and store nothing.
+	rec = postForm(t, h4, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Azzaro"}, "name": {"Chrome"}, "size_ml": {"100"},
+		"label": {"Amazon", "Second"}, "url": {"https://www.example.com/x", "https://www.example.com/x"},
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate urls in create: %d %q", rec.Code, rec.Body.String())
+	}
+	all, _ = s4.ListFragrances(nil)
+	if len(all) != 1 {
+		t.Fatalf("conflict must store nothing new: %+v", all)
+	}
+
 	// Edit with empty name is rejected; original survives.
 	s5, h5 := newSrv()
 	rec = postForm(t, h5, http.MethodPost, "/fragrances", url.Values{
@@ -244,6 +257,28 @@ func TestCreateFragranceValidation(t *testing.T) {
 	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("credentials url: %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+// TestEditPreservesBookmarks pins the no-rewrite edit path: saving the
+// fragrance form leaves bookmarks exactly as they were.
+func TestEditPreservesBookmarks(t *testing.T) {
+	s := newTestStore(t)
+	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
+	if err := s.CreateFragrance(f, []BookmarkLink{{ID: "l1", Label: "Amazon", URL: "https://example.com/a"}}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	srv := newServer(s, mustTemplates())
+	h := requireSecret("s3cret", srv.routes())
+	rec := postForm(t, h, http.MethodPost, "/fragrances/f1/edit", url.Values{
+		"brand": {"Creed"}, "name": {"Aventus Absolu"}, "size_ml": {"100"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("edit: %d %q", rec.Code, rec.Body.String())
+	}
+	links, _ := s.LinksForFragrance("f1")
+	if len(links) != 1 || links[0].Label != "Amazon" || links[0].URL != "https://example.com/a" {
+		t.Fatalf("edit must preserve bookmarks: %+v", links)
 	}
 }
 

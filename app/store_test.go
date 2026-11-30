@@ -126,6 +126,7 @@ func TestStoreMigrateV1ToV2(t *testing.T) {
 		`INSERT INTO fragrances(id, brand, name, size_ml, owned) VALUES('f1', 'Creed', 'Aventus', 100, 0)`,
 		`CREATE TABLE retailer_links (id TEXT PRIMARY KEY, fragrance_id TEXT NOT NULL REFERENCES fragrances(id) ON DELETE CASCADE, retailer TEXT NOT NULL, url TEXT NOT NULL, last_price_minor INTEGER, last_price_currency TEXT, last_success_at TEXT, last_attempt_at TEXT, last_failure TEXT, link_status TEXT NOT NULL DEFAULT 'never-checked')`,
 		`INSERT INTO retailer_links(id, fragrance_id, retailer, url, last_price_minor, last_price_currency, link_status) VALUES('l1', 'f1', 'Amazon', 'https://example.com/a', 11000, 'USD', 'ok')`,
+		`INSERT INTO retailer_links(id, fragrance_id, retailer, url, link_status) VALUES('l2', 'f1', 'Other shop', 'https://example.com/a', 'failed')`,
 	} {
 		if _, err := raw.Exec(stmt); err != nil {
 			_ = raw.Close()
@@ -143,6 +144,8 @@ func TestStoreMigrateV1ToV2(t *testing.T) {
 	if err != nil {
 		t.Fatalf("links after migrate: %v", err)
 	}
+	// The same URL under two retailers keeps the first row only, so
+	// the post-migration unique index always builds.
 	if len(links) != 1 || links[0].Label != "Amazon" || links[0].URL != "https://example.com/a" {
 		t.Fatalf("retailer must become label: %+v", links)
 	}

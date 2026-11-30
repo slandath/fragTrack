@@ -16,7 +16,10 @@ type Store interface {
 	ListFragrances(owned *bool) ([]Fragrance, error)
 	GetFragrance(id string) (*Fragrance, error)
 	CreateFragrance(f Fragrance, links []BookmarkLink) error
-	UpdateFragrance(f Fragrance, links []BookmarkLink) error
+	// UpdateFragrance rewrites only the fragrance row. Bookmarks are
+	// owned by the add/delete link operations and are never rewritten
+	// here, so an edit cannot clobber a concurrent bookmark change.
+	UpdateFragrance(f Fragrance) error
 	DeleteFragrance(id string) error
 	AddLink(fragranceID string, link BookmarkLink) error
 	DeleteLink(linkID string) error
@@ -67,7 +70,6 @@ func (s *sqliteStore) ensureSchema() error {
 			url TEXT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_links_fragrance ON retailer_links(fragrance_id)`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS idx_links_fragrance_url ON retailer_links(fragrance_id, url)`,
 	}
 	for _, stmt := range ddl {
 		if _, err := s.db.Exec(stmt); err != nil {
@@ -80,26 +82,31 @@ func (s *sqliteStore) ensureSchema() error {
 		if _, err := s.db.Exec(`INSERT INTO meta(key, value) VALUES('version', ?)`, schemaVersion); err != nil {
 			return err
 		}
-		return nil
-	}
-	if err != nil {
+	} else if err != nil {
 		return err
-	}
-	if version > schemaVersion {
-		return fmt.Errorf("database schema version %d is newer than supported %d", version, schemaVersion)
-	}
-	if version < 2 {
-		if err := s.migrateV1ToV2(); err != nil {
-			return err
+	} else {
+		if version > schemaVersion {
+			return fmt.Errorf("database schema version %d is newer than supported %d", version, schemaVersion)
+		}
+		if version < 2 {
+			if err := s.migrateV1ToV2(); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
+	// The unique index is created only after any migration has deduped
+	// old rows: a v1 database may hold one URL under two retailers,
+	// and creating it earlier would refuse to open a valid database.
+	_, err = s.db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_links_fragrance_url ON retailer_links(fragrance_id, url)`)
+	return err
 }
 
 // migrateV1ToV2 converts a price-tracking database to bookmarks: the
 // retailer name becomes the freeform label, price/freshness columns go,
 // and exact-URL duplicates are rejected going forward. Price history is
-// discarded (owner decision, grill 2026-11-28).
+// discarded (owner decision, grill 2026-11-28). A v1 database may hold
+// one URL under two retailers; the migration keeps the first row and
+// drops the rest so the post-migration unique index always builds.
 func (s *sqliteStore) migrateV1ToV2() error {
 	cols, err := s.columnNames("retailer_links")
 	if err != nil {
@@ -125,7 +132,8 @@ func (s *sqliteStore) migrateV1ToV2() error {
 			}
 		}
 	}
-	if _, err := s.db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_links_fragrance_url ON retailer_links(fragrance_id, url)`); err != nil {
+	if _, err := s.db.Exec(`DELETE FROM retailer_links WHERE rowid NOT IN (
+		SELECT MIN(rowid) FROM retailer_links GROUP BY fragrance_id, url)`); err != nil {
 		return err
 	}
 	_, err = s.db.Exec(`UPDATE meta SET value = '2' WHERE key = 'version'`)
@@ -203,17 +211,10 @@ func (s *sqliteStore) CreateFragrance(f Fragrance, links []BookmarkLink) error {
 	})
 }
 
-func (s *sqliteStore) UpdateFragrance(f Fragrance, links []BookmarkLink) error {
-	return s.tx(func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`UPDATE fragrances SET brand = ?, name = ?, size_ml = ?, owned = ?
-			WHERE id = ?`, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned), f.ID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DELETE FROM retailer_links WHERE fragrance_id = ?`, f.ID); err != nil {
-			return err
-		}
-		return insertLinks(tx, f.ID, links)
-	})
+func (s *sqliteStore) UpdateFragrance(f Fragrance) error {
+	_, err := s.db.Exec(`UPDATE fragrances SET brand = ?, name = ?, size_ml = ?, owned = ?
+		WHERE id = ?`, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned), f.ID)
+	return err
 }
 
 func insertLinks(tx *sql.Tx, fragranceID string, links []BookmarkLink) error {

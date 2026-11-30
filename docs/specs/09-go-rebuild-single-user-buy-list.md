@@ -422,9 +422,10 @@ build CI has not already proven.
 ## Open Questions (for the owner) — Final grill record, 2026-11-28
 
 1. Playwright offline link-check script: **DEFERRED (Final)** — owner
-   accepted the standing recommendation. Freshness statuses remain the
-   staleness mechanism; revisit only once stale links are observed in
-   practice. Playwright stays last resort overall.
+   accepted the standing recommendation. Price tracking was later
+   abandoned entirely (pivot decisions below), so there is no freshness
+   mechanism left to need checking; the deferral stands with
+   Playwright as last resort overall.
 
 ## Pivot decisions (Final grill record, 2026-11-28) — price scraping abandoned
 

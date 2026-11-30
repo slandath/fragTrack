@@ -124,6 +124,11 @@ func (s *server) createFragrance(w http.ResponseWriter, r *http.Request) {
 		writeValidationErrors(w, errs)
 		return
 	}
+	links = dedupeLinks(links)
+	if len(links) != linkCount(r) {
+		http.Error(w, "duplicate url in submission", http.StatusConflict)
+		return
+	}
 	f := Fragrance{
 		ID:     newID(),
 		Brand:  strings.TrimSpace(r.FormValue("brand")),
@@ -131,7 +136,7 @@ func (s *server) createFragrance(w http.ResponseWriter, r *http.Request) {
 		SizeMl: sizeMl,
 		Owned:  r.FormValue("owned") == "true",
 	}
-	if err := s.store.CreateFragrance(f, dedupeLinks(links)); err != nil {
+	if err := s.store.CreateFragrance(f, links); err != nil {
 		http.Error(w, "create fragrance", http.StatusInternalServerError)
 		return
 	}
@@ -172,16 +177,22 @@ func (s *server) editFragrance(w http.ResponseWriter, r *http.Request) {
 	f.Name = name
 	f.SizeMl = size
 	f.Owned = r.FormValue("owned") == "true"
-	links, err := s.store.LinksForFragrance(id)
-	if err != nil {
-		http.Error(w, "list links", http.StatusInternalServerError)
-		return
-	}
-	if err := s.store.UpdateFragrance(*f, links); err != nil {
+	if err := s.store.UpdateFragrance(*f); err != nil {
 		http.Error(w, "update fragrance", http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// linkCount counts the non-blank URL pairs in one submission.
+func linkCount(r *http.Request) int {
+	n := 0
+	for _, u := range r.Form["url"] {
+		if strings.TrimSpace(u) != "" {
+			n++
+		}
+	}
+	return n
 }
 
 // dedupeLinks drops exact-URL repeats within one submission, keeping the
