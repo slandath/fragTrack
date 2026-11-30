@@ -15,8 +15,8 @@ Visit `http://localhost:3000/?key=change-me` once (secret becomes a cookie). All
 
 - `APP_SECRET` — required. Gates every non-health route.
 - `PORT` — default `3000`.
-- `DATA_PATH` — default `./data/fragtrack.db`. On Railway, mount the volume here (e.g. `/app/data/fragtrack.db`).
-- `BACKUP_DIR` — timestamped copies go here (default `<data dir>/backups`); empty disables.
+- `DATA_PATH` — default `./data/fragtrack.db`. On Railway, mount the volume at the data directory (e.g. `/app/data`) and point `DATA_PATH` at the file inside it (e.g. `/app/data/fragtrack.db`).
+- `BACKUP_DIR` — timestamped copies go here (default `<data dir>/backups`); an empty value still falls back to the default.
 
 ## Data
 
