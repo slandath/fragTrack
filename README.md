@@ -29,12 +29,12 @@ APP_SECRET=change-me DATA_PATH=./data/fragtrack.db go run .
 
 Visit `http://localhost:3000/?key=change-me` once (the secret becomes a cookie). All routes except `GET /healthz` return 401 without it.
 
-| Variable     | Required | Description                                                                         |
-| ------------ | -------- | ----------------------------------------------------------------------------------- |
-| `APP_SECRET` | Yes      | Shared secret gating every non-health route.                                        |
-| `PORT`       | No       | Server port; default `3000`.                                                        |
+| Variable     | Required | Description                                                                                                                                                         |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_SECRET` | Yes      | Shared secret gating every non-health route.                                                                                                                        |
+| `PORT`       | No       | Server port; default `3000`.                                                                                                                                        |
 | `DATA_PATH`  | No       | SQLite file path; default `./data/fragtrack.db`. On Railway, mount the volume at the data directory (e.g. `/app/data`) and point `DATA_PATH` at the file inside it. |
-| `BACKUP_DIR` | No       | Timestamped copies go here (default `<data dir>/backups`). An empty value still falls back to the default; backups cannot be disabled via the environment. |
+| `BACKUP_DIR` | No       | Timestamped copies go here (default `<data dir>/backups`). An empty value still falls back to the default; backups cannot be disabled via the environment.          |
 
 ## Data
 
