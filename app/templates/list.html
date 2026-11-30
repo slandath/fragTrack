@@ -44,7 +44,10 @@
             const input = document.getElementById("fragrance-search");
             const box = document.getElementById("fragrance-results");
             const form = document.querySelector("[data-bookmark-form]");
-            const accords = () => form.querySelector('input[name="accords"]');
+            const setRef = (name, value) => {
+              const el = form.querySelector('input[name="' + name + '"]');
+              if (el) el.value = value || "";
+            };
             let timer = null;
             let seq = 0;
             input.addEventListener("input", () => {
@@ -78,7 +81,16 @@
                   a.addEventListener("click", () => {
                     form.querySelector('input[name="brand"]').value = r.house || "";
                     form.querySelector('input[name="name"]').value = r.name || "";
-                    accords().value = (r.accords || []).join(", ");
+                    setRef("accords", (r.accords || []).join(", "));
+                    setRef("ten_ml_id", r.id);
+                    setRef("frag_year", r.year ? String(r.year) : "");
+                    setRef("gender", r.gender);
+                    setRef("family", r.family);
+                    setRef("key_notes", (r.key_notes || []).join(", "));
+                    setRef("character", r.character);
+                    const refLinks = r.links || [];
+                    const tryLink = refLinks.find((l) => l.type === "try") || refLinks[0];
+                    setRef("info_url", tryLink ? tryLink.url : "");
                     box.innerHTML = "";
                   });
                   box.appendChild(a);
@@ -92,11 +104,23 @@
               }
             });
             // A hand edit after picking a match must not keep that
-            // match's accords: clear them so a renamed fragrance never
-            // stores another fragrance's reference data.
+            // match's reference data: clear it so a renamed fragrance
+            // never stores another fragrance's data.
+            const refNames = [
+              "accords",
+              "ten_ml_id",
+              "frag_year",
+              "gender",
+              "family",
+              "key_notes",
+              "character",
+              "info_url",
+            ];
             for (const name of ["brand", "name"]) {
               form.querySelector('input[name="' + name + '"]').addEventListener("input", () => {
-                accords().value = "";
+                for (const ref of refNames) {
+                  setRef(ref, "");
+                }
               });
             }
           })();
@@ -137,6 +161,13 @@
           });
         </script>
         <input type="hidden" name="accords" />
+        <input type="hidden" name="ten_ml_id" />
+        <input type="hidden" name="frag_year" />
+        <input type="hidden" name="gender" />
+        <input type="hidden" name="family" />
+        <input type="hidden" name="key_notes" />
+        <input type="hidden" name="character" />
+        <input type="hidden" name="info_url" />
         <p class="text-muted small mt-2">
           Purchase bookmarks (optional — more can be added later from the buy view)
         </p>
@@ -166,6 +197,7 @@
             <th>Name</th>
             <th>Size</th>
             <th>Status</th>
+            <th>Info</th>
             <th></th>
             <th></th>
           </tr>
@@ -177,6 +209,7 @@
             <td>{{ .Name }}</td>
             <td>{{ .SizeMl }} ml</td>
             <td>{{ if .Owned }}Owned{{ else }}Not owned{{ end }}</td>
+            <td>{{ template "refinfo" . }}</td>
             <td><a href="/fragrance/{{ .ID }}">Edit</a></td>
             <td>
               <form

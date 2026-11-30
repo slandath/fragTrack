@@ -304,6 +304,160 @@ func TestCreateFragranceWithAccords(t *testing.T) {
 
 // TestEditPreservesBookmarks pins the no-rewrite edit path: saving the
 // fragrance form leaves bookmarks exactly as they were.
+// TestCreateFragranceWithReferenceInfo pins the issue #66 contract:
+// the full 10ML lookup payload submitted with the add form is stored
+// and rendered back in the collapsed panel on the list and detail
+// pages.
+func TestCreateFragranceWithReferenceInfo(t *testing.T) {
+	s := newTestStore(t)
+	srv := newServer(s, mustTemplates())
+	h := requireSecret("s3cret", srv.routes())
+
+	rec := postForm(t, h, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Dior"}, "name": {"Sauvage"}, "size_ml": {"100"},
+		"accords":   {"fresh, spicy, woody"},
+		"ten_ml_id": {"dior-sauvage-edt"},
+		"frag_year": {"2015"},
+		"gender":    {"men"},
+		"family":    {"Aromatic fougere"},
+		"key_notes": {"bergamot, ambroxan"},
+		"character": {"The hugely popular fresh-peppery fragrance."},
+		"info_url":  {"https://10ml.com/search?q=Dior%20Sauvage"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("valid reference info: %d %q", rec.Code, rec.Body.String())
+	}
+	all, _ := s.ListFragrances(nil)
+	if len(all) != 1 {
+		t.Fatalf("must store: %+v", all)
+	}
+	got := all[0]
+	if got.TenMlID != "dior-sauvage-edt" || got.Year != 2015 || got.Gender != "men" ||
+		got.Family != "Aromatic fougere" || got.KeyNotes != "bergamot, ambroxan" ||
+		got.Character != "The hugely popular fresh-peppery fragrance." ||
+		got.InfoURL != "https://10ml.com/search?q=Dior%20Sauvage" {
+		t.Fatalf("reference info must store: %+v", got)
+	}
+
+	rec = postForm(t, h, http.MethodGet, "/", nil)
+	body := rec.Body.String()
+	for _, want := range []string{"10ML info", "2015", "Aromatic fougere", "bergamot, ambroxan", "View on 10ML"} {
+		if rec.Code != http.StatusOK || !strings.Contains(body, want) {
+			t.Fatalf("list must show panel %q: %d %s", want, rec.Code, body)
+		}
+	}
+
+	rec = postForm(t, h, http.MethodGet, "/fragrance/"+got.ID, nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "The hugely popular fresh-peppery") {
+		t.Fatalf("detail must show panel: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestReferenceInfoValidation pins the bounds on the 10ML reference
+// fields: garbage years, oversized blurbs, and bad info URLs are
+// rejected with feedback and store nothing.
+func TestReferenceInfoValidation(t *testing.T) {
+	newSrv := func() (*sqliteStore, http.Handler) {
+		s := newTestStore(t)
+		srv := newServer(s, mustTemplates())
+		return s, requireSecret("s3cret", srv.routes())
+	}
+	s, h := newSrv()
+	rec := postForm(t, h, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Dior"}, "name": {"Sauvage"}, "size_ml": {"100"},
+		"frag_year": {"not-a-year"},
+	})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "frag_year") {
+		t.Fatalf("bad year: %d %q", rec.Code, rec.Body.String())
+	}
+	if all, _ := s.ListFragrances(nil); len(all) != 0 {
+		t.Fatalf("nothing must be stored: %+v", all)
+	}
+
+	s2, h2 := newSrv()
+	rec = postForm(t, h2, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Dior"}, "name": {"Sauvage"}, "size_ml": {"100"},
+		"frag_year": {"3000"},
+	})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "frag_year") {
+		t.Fatalf("out-of-range year: %d %q", rec.Code, rec.Body.String())
+	}
+	if all, _ := s2.ListFragrances(nil); len(all) != 0 {
+		t.Fatalf("nothing must be stored: %+v", all)
+	}
+
+	s3, h3 := newSrv()
+	rec = postForm(t, h3, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Dior"}, "name": {"Sauvage"}, "size_ml": {"100"},
+		"character": {strings.Repeat("c", 2001)},
+	})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "character") {
+		t.Fatalf("oversized character: %d %q", rec.Code, rec.Body.String())
+	}
+	if all, _ := s3.ListFragrances(nil); len(all) != 0 {
+		t.Fatalf("nothing must be stored: %+v", all)
+	}
+
+	s4, h4 := newSrv()
+	rec = postForm(t, h4, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Dior"}, "name": {"Sauvage"}, "size_ml": {"100"},
+		"info_url": {"junk"},
+	})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "info_url") {
+		t.Fatalf("bad info_url: %d %q", rec.Code, rec.Body.String())
+	}
+	if all, _ := s4.ListFragrances(nil); len(all) != 0 {
+		t.Fatalf("nothing must be stored: %+v", all)
+	}
+}
+
+// TestEditClearsStaleReferenceInfo pins the orphan rule from issue
+// #66: renaming a fragrance clears its 10ML reference copy, while an
+// edit that keeps brand and name preserves it (and bookmarks either way).
+func TestEditClearsStaleReferenceInfo(t *testing.T) {
+	s := newTestStore(t)
+	f := Fragrance{
+		ID: "f1", Brand: "Dior", Name: "Sauvage", SizeMl: 100,
+		Accords: "fresh, spicy", TenMlID: "dior-sauvage-edt", Year: 2015,
+		Gender: "men", Family: "Aromatic fougere", KeyNotes: "bergamot",
+		Character: "Fresh and peppery.", InfoURL: "https://10ml.com/search?q=Sauvage",
+	}
+	if err := s.CreateFragrance(f, []BookmarkLink{{ID: "l1", Label: "Amazon", URL: "https://example.com/a"}}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	srv := newServer(s, mustTemplates())
+	h := requireSecret("s3cret", srv.routes())
+
+	// Same brand/name: reference data survives.
+	rec := postForm(t, h, http.MethodPost, "/fragrances/f1/edit", url.Values{
+		"brand": {"Dior"}, "name": {"Sauvage"}, "size_ml": {"60"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("edit: %d %q", rec.Code, rec.Body.String())
+	}
+	got, _ := s.GetFragrance("f1")
+	if got.Accords == "" || got.TenMlID == "" || got.Year != 2015 || got.InfoURL == "" {
+		t.Fatalf("same-name edit must preserve reference info: %+v", got)
+	}
+
+	// Rename: the reference copy is cleared, bookmarks stay.
+	rec = postForm(t, h, http.MethodPost, "/fragrances/f1/edit", url.Values{
+		"brand": {"Dior"}, "name": {"Sauvage Elixir"}, "size_ml": {"60"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("rename: %d %q", rec.Code, rec.Body.String())
+	}
+	got, _ = s.GetFragrance("f1")
+	if got.Accords != "" || got.TenMlID != "" || got.Year != 0 || got.Gender != "" ||
+		got.Family != "" || got.KeyNotes != "" || got.Character != "" || got.InfoURL != "" {
+		t.Fatalf("rename must clear reference info: %+v", got)
+	}
+	links, _ := s.LinksForFragrance("f1")
+	if len(links) != 1 || links[0].URL != "https://example.com/a" {
+		t.Fatalf("rename must preserve bookmarks: %+v", links)
+	}
+}
+
 func TestEditPreservesBookmarks(t *testing.T) {
 	s := newTestStore(t)
 	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}

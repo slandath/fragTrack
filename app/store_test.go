@@ -210,8 +210,64 @@ func TestStoreMigrateV2ToV3(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT value FROM meta WHERE key = 'version'`).Scan(&version); err != nil {
 		t.Fatalf("version: %v", err)
 	}
-	if version != 3 {
-		t.Fatalf("version: got %d, want 3", version)
+	// A v2 database chains through every migration to the current version.
+	if version != schemaVersion {
+		t.Fatalf("version: got %d, want %d", version, schemaVersion)
+	}
+	got, err = s.GetFragrance("f1")
+	if err != nil || got == nil {
+		t.Fatalf("fragrance after migrate: %+v, %v", got, err)
+	}
+	if got.TenMlID != "" || got.Year != 0 || got.Gender != "" || got.Family != "" ||
+		got.KeyNotes != "" || got.Character != "" || got.InfoURL != "" {
+		t.Fatalf("reference columns must default empty: %+v", got)
+	}
+}
+
+// TestStoreMigrateV3ToV4 proves an accords-era database opens
+// read-write: the 10ML reference columns appear with empty/unknown
+// defaults, existing rows are untouched, and the version advances.
+func TestStoreMigrateV3ToV4(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	raw, err := sql.Open("sqlite", fmt.Sprintf("file:%s", path))
+	if err != nil {
+		t.Fatalf("raw open: %v", err)
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)`,
+		`INSERT INTO meta(key, value) VALUES('version', '3')`,
+		`CREATE TABLE fragrances (id TEXT PRIMARY KEY, brand TEXT NOT NULL, name TEXT NOT NULL, size_ml INTEGER NOT NULL, owned INTEGER NOT NULL DEFAULT 0, accords TEXT NOT NULL DEFAULT '')`,
+		`INSERT INTO fragrances(id, brand, name, size_ml, owned, accords) VALUES('f1', 'Dior', 'Sauvage', 100, 0, 'fresh, spicy')`,
+		`CREATE TABLE retailer_links (id TEXT PRIMARY KEY, fragrance_id TEXT NOT NULL REFERENCES fragrances(id) ON DELETE CASCADE, label TEXT NOT NULL, url TEXT NOT NULL)`,
+	} {
+		if _, err := raw.Exec(stmt); err != nil {
+			_ = raw.Close()
+			t.Fatalf("build v3: %v", err)
+		}
+	}
+	_ = raw.Close()
+
+	s, err := openSQLite(path)
+	if err != nil {
+		t.Fatalf("open migrated: %v", err)
+	}
+	defer s.Close()
+	got, err := s.GetFragrance("f1")
+	if err != nil || got == nil {
+		t.Fatalf("fragrance after migrate: %+v, %v", got, err)
+	}
+	if got.Brand != "Dior" || got.Accords != "fresh, spicy" {
+		t.Fatalf("rows untouched: %+v", got)
+	}
+	if got.TenMlID != "" || got.Year != 0 || got.InfoURL != "" {
+		t.Fatalf("reference columns must default empty: %+v", got)
+	}
+	var version int
+	if err := s.db.QueryRow(`SELECT value FROM meta WHERE key = 'version'`).Scan(&version); err != nil {
+		t.Fatalf("version: %v", err)
+	}
+	if version != schemaVersion {
+		t.Fatalf("version: got %d, want %d", version, schemaVersion)
 	}
 }
 

@@ -15,9 +15,7 @@
       <nav class="mb-3"><a href="/buy">Buy mode</a> · <a href="/">List</a></nav>
 
       <h1 class="h4">{{ .Fragrance.Brand }} {{ .Fragrance.Name }}</h1>
-      {{ if .Fragrance.Accords }}
-      <p class="text-muted">Accords: {{ .Fragrance.Accords }}</p>
-      {{ end }}
+      {{ template "refinfo" .Fragrance }}
 
       <form method="post" action="/fragrances/{{ .Fragrance.ID }}/edit">
         <div class="row g-2">

@@ -119,7 +119,7 @@ func writeValidationErrors(w http.ResponseWriter, errs []string) {
 }
 
 func (s *server) createFragrance(w http.ResponseWriter, r *http.Request) {
-	sizeMl, links, errs := validateBookmarkForm(r)
+	sizeMl, ref, links, errs := validateBookmarkForm(r)
 	if len(errs) > 0 {
 		writeValidationErrors(w, errs)
 		return
@@ -130,12 +130,19 @@ func (s *server) createFragrance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := Fragrance{
-		ID:      newID(),
-		Brand:   strings.TrimSpace(r.FormValue("brand")),
-		Name:    strings.TrimSpace(r.FormValue("name")),
-		SizeMl:  sizeMl,
-		Owned:   r.FormValue("owned") == "true",
-		Accords: strings.TrimSpace(r.FormValue("accords")),
+		ID:        newID(),
+		Brand:     strings.TrimSpace(r.FormValue("brand")),
+		Name:      strings.TrimSpace(r.FormValue("name")),
+		SizeMl:    sizeMl,
+		Owned:     r.FormValue("owned") == "true",
+		Accords:   strings.TrimSpace(r.FormValue("accords")),
+		TenMlID:   ref.TenMlID,
+		Year:      ref.Year,
+		Gender:    ref.Gender,
+		Family:    ref.Family,
+		KeyNotes:  ref.KeyNotes,
+		Character: ref.Character,
+		InfoURL:   ref.InfoURL,
 	}
 	if err := s.store.CreateFragrance(f, links); err != nil {
 		http.Error(w, "create fragrance", http.StatusInternalServerError)
@@ -173,6 +180,20 @@ func (s *server) editFragrance(w http.ResponseWriter, r *http.Request) {
 	if len(fieldErrs) > 0 {
 		writeValidationErrors(w, fieldErrs)
 		return
+	}
+	// A rename or rebrand orphans the 10ML reference copy: clear it so
+	// the fragrance never shows another fragrance's data (issue #66).
+	// The edit form carries no reference fields; the data can only be
+	// refreshed by deleting and re-adding via a new lookup pick.
+	if brand != f.Brand || name != f.Name {
+		f.Accords = ""
+		f.TenMlID = ""
+		f.Year = 0
+		f.Gender = ""
+		f.Family = ""
+		f.KeyNotes = ""
+		f.Character = ""
+		f.InfoURL = ""
 	}
 	f.Brand = brand
 	f.Name = name
