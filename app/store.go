@@ -61,7 +61,8 @@ func (s *sqliteStore) ensureSchema() error {
 			brand TEXT NOT NULL,
 			name TEXT NOT NULL,
 			size_ml INTEGER NOT NULL,
-			owned INTEGER NOT NULL DEFAULT 0
+			owned INTEGER NOT NULL DEFAULT 0,
+			accords TEXT NOT NULL DEFAULT ''
 		)`,
 		`CREATE TABLE IF NOT EXISTS retailer_links (
 			id TEXT PRIMARY KEY,
@@ -93,11 +94,39 @@ func (s *sqliteStore) ensureSchema() error {
 				return err
 			}
 		}
+		if version < 3 {
+			if err := s.migrateV2ToV3(); err != nil {
+				return err
+			}
+		}
 	}
 	// The unique index is created only after any migration has deduped
 	// old rows: a v1 database may hold one URL under two retailers,
 	// and creating it earlier would refuse to open a valid database.
 	_, err = s.db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_links_fragrance_url ON retailer_links(fragrance_id, url)`)
+	return err
+}
+
+// migrateV2ToV3 adds the optional accords reference column. Existing
+// rows keep the empty default; no data is rewritten.
+func (s *sqliteStore) migrateV2ToV3() error {
+	cols, err := s.columnNames("fragrances")
+	if err != nil {
+		return err
+	}
+	for _, c := range cols {
+		if c == "accords" {
+			return s.setVersion(3)
+		}
+	}
+	if _, err := s.db.Exec(`ALTER TABLE fragrances ADD COLUMN accords TEXT NOT NULL DEFAULT ''`); err != nil {
+		return err
+	}
+	return s.setVersion(3)
+}
+
+func (s *sqliteStore) setVersion(v int) error {
+	_, err := s.db.Exec(`UPDATE meta SET value = ? WHERE key = 'version'`, v)
 	return err
 }
 
@@ -161,7 +190,7 @@ func (s *sqliteStore) columnNames(table string) ([]string, error) {
 }
 
 func (s *sqliteStore) ListFragrances(owned *bool) ([]Fragrance, error) {
-	q := `SELECT id, brand, name, size_ml, owned FROM fragrances`
+	q := `SELECT id, brand, name, size_ml, owned, accords FROM fragrances`
 	var args []any
 	if owned != nil {
 		q += ` WHERE owned = ?`
@@ -177,7 +206,7 @@ func (s *sqliteStore) ListFragrances(owned *bool) ([]Fragrance, error) {
 	for rows.Next() {
 		var f Fragrance
 		var ownedInt int
-		if err := rows.Scan(&f.ID, &f.Brand, &f.Name, &f.SizeMl, &ownedInt); err != nil {
+		if err := rows.Scan(&f.ID, &f.Brand, &f.Name, &f.SizeMl, &ownedInt, &f.Accords); err != nil {
 			return nil, err
 		}
 		f.Owned = ownedInt != 0
@@ -189,8 +218,8 @@ func (s *sqliteStore) ListFragrances(owned *bool) ([]Fragrance, error) {
 func (s *sqliteStore) GetFragrance(id string) (*Fragrance, error) {
 	var f Fragrance
 	var ownedInt int
-	err := s.db.QueryRow(`SELECT id, brand, name, size_ml, owned FROM fragrances WHERE id = ?`,
-		id).Scan(&f.ID, &f.Brand, &f.Name, &f.SizeMl, &ownedInt)
+	err := s.db.QueryRow(`SELECT id, brand, name, size_ml, owned, accords FROM fragrances WHERE id = ?`,
+		id).Scan(&f.ID, &f.Brand, &f.Name, &f.SizeMl, &ownedInt, &f.Accords)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -203,8 +232,8 @@ func (s *sqliteStore) GetFragrance(id string) (*Fragrance, error) {
 
 func (s *sqliteStore) CreateFragrance(f Fragrance, links []BookmarkLink) error {
 	return s.tx(func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`INSERT INTO fragrances(id, brand, name, size_ml, owned)
-			VALUES(?, ?, ?, ?, ?)`, f.ID, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned)); err != nil {
+		if _, err := tx.Exec(`INSERT INTO fragrances(id, brand, name, size_ml, owned, accords)
+			VALUES(?, ?, ?, ?, ?, ?)`, f.ID, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned), f.Accords); err != nil {
 			return err
 		}
 		return insertLinks(tx, f.ID, links)
@@ -212,8 +241,8 @@ func (s *sqliteStore) CreateFragrance(f Fragrance, links []BookmarkLink) error {
 }
 
 func (s *sqliteStore) UpdateFragrance(f Fragrance) error {
-	_, err := s.db.Exec(`UPDATE fragrances SET brand = ?, name = ?, size_ml = ?, owned = ?
-		WHERE id = ?`, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned), f.ID)
+	_, err := s.db.Exec(`UPDATE fragrances SET brand = ?, name = ?, size_ml = ?, owned = ?, accords = ?
+		WHERE id = ?`, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned), f.Accords, f.ID)
 	return err
 }
 

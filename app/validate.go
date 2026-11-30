@@ -5,12 +5,16 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Validation bounds for issue #40: millilitres must be positive and sane.
 const (
 	minSizeMl = 1
 	maxSizeMl = 9999
+	// maxAccordsLen caps the optional reference string (e.g. from a
+	// 10ML lookup) so a pasted blob cannot bloat the row.
+	maxAccordsLen = 500
 )
 
 // validateSize parses a millilitre field strictly: empty, non-numeric,
@@ -40,11 +44,11 @@ func validateLinkURL(raw string) (string, bool) {
 	return trimmed, true
 }
 
-// validateBookmarkForm checks brand, name, size, and every label/url
-// pair in the form. Pairs arrive as repeated "label" and "url" fields,
-// zipped by position; a blank pair is skipped. Unknown fields are
-// ignored. Returns the parsed size, cleaned links, and one field-level
-// message per problem.
+// validateBookmarkForm checks brand, name, size, the optional accords
+// reference string, and every label/url pair in the form. Pairs arrive
+// as repeated "label" and "url" fields, zipped by position; a blank
+// pair is skipped. Unknown fields are ignored. Returns the parsed
+// size, cleaned links, and one field-level message per problem.
 func validateBookmarkForm(r *http.Request) (sizeMl int, links []BookmarkLink, errs []string) {
 	if strings.TrimSpace(r.FormValue("brand")) == "" {
 		errs = append(errs, "brand: must not be empty")
@@ -57,6 +61,9 @@ func validateBookmarkForm(r *http.Request) (sizeMl int, links []BookmarkLink, er
 		errs = append(errs, "size_ml: must be between 1 and 9999 ml")
 	} else {
 		sizeMl = n
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(r.FormValue("accords"))) > maxAccordsLen {
+		errs = append(errs, "accords: must be under 500 characters")
 	}
 	labels := r.Form["label"]
 	urls := r.Form["url"]
