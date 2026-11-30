@@ -22,7 +22,9 @@ Visit `http://localhost:3000/?key=change-me` once (secret becomes a cookie). All
 
 One SQLite file (WAL). Each backup checkpoints (`PRAGMA wal_checkpoint`) first, so the copy is self-contained — an uncheckpointed copy is not a backup. Restore: stop, copy back to `DATA_PATH`, start. Pull off Railway: `railway volume files download /backups ./backups`.
 
-Schema version lives in `meta(version)` (current: 2). Version 2 migrated the old price-tracking tables to bookmarks: retailer names became freeform labels, price/freshness columns were dropped (history discarded by owner decision), exact-URL duplicates are rejected. A newer-version DB refuses to start.
+Schema version lives in `meta(version)` (current: 3). Version 2 migrated the old price-tracking tables to bookmarks: retailer names became freeform labels, price/freshness columns were dropped (history discarded by owner decision), exact-URL duplicates are rejected. Version 3 added the optional accords reference column. A newer-version DB refuses to start.
+
+The add-fragrance form offers an optional 10ML lookup (browser calls `mcp.10ml.com` directly, no key): picking a match fills brand, name, and accords. No image comes back from that API, so none is stored.
 
 ## Bookmarks
 

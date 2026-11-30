@@ -130,11 +130,12 @@ func (s *server) createFragrance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := Fragrance{
-		ID:     newID(),
-		Brand:  strings.TrimSpace(r.FormValue("brand")),
-		Name:   strings.TrimSpace(r.FormValue("name")),
-		SizeMl: sizeMl,
-		Owned:  r.FormValue("owned") == "true",
+		ID:      newID(),
+		Brand:   strings.TrimSpace(r.FormValue("brand")),
+		Name:    strings.TrimSpace(r.FormValue("name")),
+		SizeMl:  sizeMl,
+		Owned:   r.FormValue("owned") == "true",
+		Accords: strings.TrimSpace(r.FormValue("accords")),
 	}
 	if err := s.store.CreateFragrance(f, links); err != nil {
 		http.Error(w, "create fragrance", http.StatusInternalServerError)

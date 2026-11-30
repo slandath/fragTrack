@@ -260,6 +260,39 @@ func TestCreateFragranceValidation(t *testing.T) {
 	}
 }
 
+// TestCreateFragranceWithAccords pins the 10ML lookup contract: accords
+// submitted with the add form are stored and shown back; oversized
+// accords are rejected with feedback and store nothing.
+func TestCreateFragranceWithAccords(t *testing.T) {
+	s := newTestStore(t)
+	srv := newServer(s, mustTemplates())
+	h := requireSecret("s3cret", srv.routes())
+
+	rec := postForm(t, h, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Azzaro"}, "name": {"Chrome"}, "size_ml": {"100"},
+		"accords": {"fresh, citrus, aquatic"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("valid accords: %d %q", rec.Code, rec.Body.String())
+	}
+	all, _ := s.ListFragrances(nil)
+	if len(all) != 1 || all[0].Accords != "fresh, citrus, aquatic" {
+		t.Fatalf("accords must store: %+v", all)
+	}
+	rec = postForm(t, h, http.MethodGet, "/fragrance/"+all[0].ID, nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "fresh, citrus, aquatic") {
+		t.Fatalf("detail must show accords: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = postForm(t, h, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Azzaro"}, "name": {"Chrome Extreme"}, "size_ml": {"100"},
+		"accords": {strings.Repeat("a", 501)},
+	})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "accords") {
+		t.Fatalf("oversized accords: %d %q", rec.Code, rec.Body.String())
+	}
+}
+
 // TestEditPreservesBookmarks pins the no-rewrite edit path: saving the
 // fragrance form leaves bookmarks exactly as they were.
 func TestEditPreservesBookmarks(t *testing.T) {

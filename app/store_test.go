@@ -160,8 +160,58 @@ func TestStoreMigrateV1ToV2(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT value FROM meta WHERE key = 'version'`).Scan(&version); err != nil {
 		t.Fatalf("version: %v", err)
 	}
-	if version != 2 {
-		t.Fatalf("version: got %d, want 2", version)
+	// A v1 database chains through every migration to the current version.
+	if version != schemaVersion {
+		t.Fatalf("version: got %d, want %d", version, schemaVersion)
+	}
+}
+
+// TestStoreMigrateV2ToV3 proves a bookmark database without the accords
+// column opens read-write: the column appears with the empty default,
+// existing rows are untouched, and the version advances to 3.
+func TestStoreMigrateV2ToV3(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	raw, err := sql.Open("sqlite", fmt.Sprintf("file:%s", path))
+	if err != nil {
+		t.Fatalf("raw open: %v", err)
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)`,
+		`INSERT INTO meta(key, value) VALUES('version', '2')`,
+		`CREATE TABLE fragrances (id TEXT PRIMARY KEY, brand TEXT NOT NULL, name TEXT NOT NULL, size_ml INTEGER NOT NULL, owned INTEGER NOT NULL DEFAULT 0)`,
+		`INSERT INTO fragrances(id, brand, name, size_ml, owned) VALUES('f1', 'Creed', 'Aventus', 100, 0)`,
+		`CREATE TABLE retailer_links (id TEXT PRIMARY KEY, fragrance_id TEXT NOT NULL REFERENCES fragrances(id) ON DELETE CASCADE, label TEXT NOT NULL, url TEXT NOT NULL)`,
+		`INSERT INTO retailer_links(id, fragrance_id, label, url) VALUES('l1', 'f1', 'Amazon', 'https://example.com/a')`,
+	} {
+		if _, err := raw.Exec(stmt); err != nil {
+			_ = raw.Close()
+			t.Fatalf("build v2: %v", err)
+		}
+	}
+	_ = raw.Close()
+
+	s, err := openSQLite(path)
+	if err != nil {
+		t.Fatalf("open migrated: %v", err)
+	}
+	defer s.Close()
+	got, err := s.GetFragrance("f1")
+	if err != nil || got == nil {
+		t.Fatalf("fragrance after migrate: %+v, %v", got, err)
+	}
+	if got.Brand != "Creed" || got.Accords != "" {
+		t.Fatalf("rows untouched, accords default: %+v", got)
+	}
+	links, err := s.LinksForFragrance("f1")
+	if err != nil || len(links) != 1 {
+		t.Fatalf("links after migrate: %+v, %v", links, err)
+	}
+	var version int
+	if err := s.db.QueryRow(`SELECT value FROM meta WHERE key = 'version'`).Scan(&version); err != nil {
+		t.Fatalf("version: %v", err)
+	}
+	if version != 3 {
+		t.Fatalf("version: got %d, want 3", version)
 	}
 }
 

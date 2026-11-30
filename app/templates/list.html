@@ -18,6 +18,70 @@
 
       <h2 class="h6 mt-4">Add a fragrance</h2>
       <form method="post" action="/fragrances" data-bookmark-form>
+        <div class="row g-2 mb-1">
+          <div class="col-md-12 position-relative">
+            <input
+              class="form-control"
+              id="fragrance-search"
+              placeholder="Search 10ML for a fragrance… (optional)"
+              autocomplete="off"
+            />
+            <div
+              id="fragrance-results"
+              class="list-group position-absolute w-100"
+              style="z-index: 10"
+            ></div>
+          </div>
+        </div>
+        <script>
+          (function () {
+            const input = document.getElementById("fragrance-search");
+            const box = document.getElementById("fragrance-results");
+            const form = document.querySelector("[data-bookmark-form]");
+            let timer = null;
+            input.addEventListener("input", () => {
+              clearTimeout(timer);
+              const q = input.value.trim();
+              if (q.length < 3) {
+                box.innerHTML = "";
+                return;
+              }
+              timer = setTimeout(async () => {
+                let results = [];
+                try {
+                  const resp = await fetch(
+                    "https://mcp.10ml.com/api/v1/perfumes?q=" + encodeURIComponent(q) + "&limit=6",
+                  );
+                  if (resp.ok) {
+                    const data = await resp.json();
+                    results = data.results || [];
+                  }
+                } catch (e) {
+                  results = [];
+                }
+                box.innerHTML = "";
+                for (const r of results) {
+                  const a = document.createElement("button");
+                  a.type = "button";
+                  a.className = "list-group-item list-group-item-action";
+                  a.textContent = r.name + " — " + r.house + (r.year ? " (" + r.year + ")" : "");
+                  a.addEventListener("click", () => {
+                    form.querySelector('input[name="brand"]').value = r.house || "";
+                    form.querySelector('input[name="name"]').value = r.name || "";
+                    form.querySelector('input[name="accords"]').value = (r.accords || []).join(
+                      ", ",
+                    );
+                    box.innerHTML = "";
+                  });
+                  box.appendChild(a);
+                }
+              }, 300);
+            });
+            document.addEventListener("click", (e) => {
+              if (!box.contains(e.target) && e.target !== input) box.innerHTML = "";
+            });
+          })();
+        </script>
         <div class="row g-2">
           <div class="col-md-3">
             <input class="form-control" name="brand" placeholder="Brand" required />
@@ -53,6 +117,7 @@
             }
           });
         </script>
+        <input type="hidden" name="accords" />
         <p class="text-muted small mt-2">
           Purchase bookmarks (optional — more can be added later from the buy view)
         </p>
