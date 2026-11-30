@@ -291,6 +291,15 @@ func TestCreateFragranceWithAccords(t *testing.T) {
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "accords") {
 		t.Fatalf("oversized accords: %d %q", rec.Code, rec.Body.String())
 	}
+
+	// The limit counts characters, not bytes: 500 non-ASCII runes pass.
+	rec = postForm(t, h, http.MethodPost, "/fragrances", url.Values{
+		"brand": {"Azzaro"}, "name": {"Chrome Pure"}, "size_ml": {"100"},
+		"accords": {strings.Repeat("é", 500)},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("500-rune accords: %d %q", rec.Code, rec.Body.String())
+	}
 }
 
 // TestEditPreservesBookmarks pins the no-rewrite edit path: saving the

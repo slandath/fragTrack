@@ -33,12 +33,20 @@
             ></div>
           </div>
         </div>
+        <p class="text-muted small mb-1">
+          Lookup data:
+          <a href="https://10ml.com/perfume-api" target="_blank" rel="noopener"
+            >10ML Fragrance Index</a
+          >
+        </p>
         <script>
           (function () {
             const input = document.getElementById("fragrance-search");
             const box = document.getElementById("fragrance-results");
             const form = document.querySelector("[data-bookmark-form]");
+            const accords = () => form.querySelector('input[name="accords"]');
             let timer = null;
+            let seq = 0;
             input.addEventListener("input", () => {
               clearTimeout(timer);
               const q = input.value.trim();
@@ -46,6 +54,7 @@
                 box.innerHTML = "";
                 return;
               }
+              const mine = ++seq;
               timer = setTimeout(async () => {
                 let results = [];
                 try {
@@ -59,6 +68,7 @@
                 } catch (e) {
                   results = [];
                 }
+                if (mine !== seq) return;
                 box.innerHTML = "";
                 for (const r of results) {
                   const a = document.createElement("button");
@@ -68,9 +78,7 @@
                   a.addEventListener("click", () => {
                     form.querySelector('input[name="brand"]').value = r.house || "";
                     form.querySelector('input[name="name"]').value = r.name || "";
-                    form.querySelector('input[name="accords"]').value = (r.accords || []).join(
-                      ", ",
-                    );
+                    accords().value = (r.accords || []).join(", ");
                     box.innerHTML = "";
                   });
                   box.appendChild(a);
@@ -78,8 +86,19 @@
               }, 300);
             });
             document.addEventListener("click", (e) => {
-              if (!box.contains(e.target) && e.target !== input) box.innerHTML = "";
+              if (!box.contains(e.target) && e.target !== input) {
+                seq++;
+                box.innerHTML = "";
+              }
             });
+            // A hand edit after picking a match must not keep that
+            // match's accords: clear them so a renamed fragrance never
+            // stores another fragrance's reference data.
+            for (const name of ["brand", "name"]) {
+              form.querySelector('input[name="' + name + '"]').addEventListener("input", () => {
+                accords().value = "";
+              });
+            }
           })();
         </script>
         <div class="row g-2">

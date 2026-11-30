@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Validation bounds for issue #40: millilitres must be positive and sane.
@@ -61,7 +62,7 @@ func validateBookmarkForm(r *http.Request) (sizeMl int, links []BookmarkLink, er
 	} else {
 		sizeMl = n
 	}
-	if len(strings.TrimSpace(r.FormValue("accords"))) > maxAccordsLen {
+	if utf8.RuneCountInString(strings.TrimSpace(r.FormValue("accords"))) > maxAccordsLen {
 		errs = append(errs, "accords: must be under 500 characters")
 	}
 	labels := r.Form["label"]
