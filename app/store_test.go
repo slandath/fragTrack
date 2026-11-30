@@ -1,9 +1,11 @@
 package main
 
 import (
+	"database/sql"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func newTestStore(t *testing.T) *sqliteStore {
@@ -45,42 +47,19 @@ func TestStoreRoundTripAndOrdering(t *testing.T) {
 	}
 }
 
-func TestStoreFreshnessSemantics(t *testing.T) {
+func TestStoreBookmarkOrdering(t *testing.T) {
 	s := newTestStore(t)
 	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
-	link := RetailerLink{ID: "l1", Retailer: "FragranceNet", URL: "https://example.com/p"}
-	if err := s.CreateFragrance(f, []RetailerLink{link}); err != nil {
+	links := []BookmarkLink{
+		{ID: "l1", Label: "Zeta", URL: "https://example.com/z"},
+		{ID: "l2", Label: "alpha", URL: "https://example.com/a"},
+	}
+	if err := s.CreateFragrance(f, links); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	at := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
-	if err := s.RecordSuccess("l1", at, 11000, "USD"); err != nil {
-		t.Fatalf("record success: %v", err)
-	}
-	links, _ := s.LinksForFragrance("f1")
-	if len(links) != 1 || links[0].LinkStatus != "ok" || links[0].LastPriceMinor == nil || *links[0].LastPriceMinor != 11000 {
-		t.Fatalf("after success: %+v", links)
-	}
-	if links[0].LastSuccessAt == nil || links[0].LastAttemptAt == nil {
-		t.Fatalf("timestamps after success: %+v", links[0])
-	}
-	// A failed attempt keeps the previous price and stamps the attempt.
-	later := at.Add(time.Hour)
-	if err := s.RecordAttempt("l1", later, "failed", "selector missed"); err != nil {
-		t.Fatalf("record attempt: %v", err)
-	}
-	links, _ = s.LinksForFragrance("f1")
-	if links[0].LastFailure == nil || *links[0].LastFailure != "selector missed" {
-		t.Fatalf("failure reason must persist: %+v", links[0])
-	}
-	if got := rowStatus(links[0]); got != "price from 2026-11-24 12:00, refresh failed 2026-11-24 13:00: selector missed" {
-		t.Fatalf("rowStatus failed: %q", got)
-	}
-	links, _ = s.LinksForFragrance("f1")
-	if links[0].LinkStatus != "failed" || links[0].LastPriceMinor == nil || *links[0].LastPriceMinor != 11000 {
-		t.Fatalf("price must survive a failed attempt: %+v", links[0])
-	}
-	if links[0].LastAttemptAt == nil || !links[0].LastAttemptAt.After(*links[0].LastSuccessAt) {
-		t.Fatalf("attempt must be after success: %+v", links[0])
+	got, _ := s.LinksForFragrance("f1")
+	if len(got) != 2 || got[0].Label != "alpha" || got[1].Label != "Zeta" {
+		t.Fatalf("label ordering: %+v", got)
 	}
 }
 
@@ -90,38 +69,35 @@ func TestStoreAddRemoveLink(t *testing.T) {
 	if err := s.CreateFragrance(f, nil); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	// Add a first link after creation.
-	if err := s.AddLink("f1", RetailerLink{ID: "l1", Retailer: "FragranceNet", URL: "https://example.com/a"}); err != nil {
+	// Add a first bookmark after creation.
+	if err := s.AddLink("f1", BookmarkLink{ID: "l1", Label: "Amazon", URL: "https://example.com/a"}); err != nil {
 		t.Fatalf("add link: %v", err)
 	}
 	links, _ := s.LinksForFragrance("f1")
-	if len(links) != 1 || links[0].LinkStatus != "never-checked" {
+	if len(links) != 1 || links[0].Label != "Amazon" {
 		t.Fatalf("after add: %+v", links)
 	}
-	// Adding the same retailer replaces the URL and clears the old
-	// snapshot instead of duplicating the row or keeping a stale price.
-	at := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
-	_ = s.RecordSuccess("l1", at, 11000, "USD")
-	if err := s.AddLink("f1", RetailerLink{ID: "l2", Retailer: "FragranceNet", URL: "https://example.com/b"}); err != nil {
-		t.Fatalf("replace link: %v", err)
+	// An exact-URL duplicate is rejected, even under a new label.
+	if err := s.AddLink("f1", BookmarkLink{ID: "l2", Label: "Renamed", URL: "https://example.com/a"}); !errors.Is(err, ErrDuplicateURL) {
+		t.Fatalf("duplicate url: got %v, want ErrDuplicateURL", err)
 	}
 	links, _ = s.LinksForFragrance("f1")
-	if len(links) != 1 || links[0].URL != "https://example.com/b" || links[0].LastPriceMinor != nil {
-		t.Fatalf("after replace: %+v", links)
+	if len(links) != 1 {
+		t.Fatalf("duplicate must not store: %+v", links)
 	}
-	// Add a second retailer, then remove it; the first stays.
-	if err := s.AddLink("f1", RetailerLink{ID: "l3", Retailer: "FragranceX", URL: "https://example.com/c"}); err != nil {
+	// Add a second bookmark, then remove it; the first stays.
+	if err := s.AddLink("f1", BookmarkLink{ID: "l3", Label: "Brand store", URL: "https://example.com/c"}); err != nil {
 		t.Fatalf("add second link: %v", err)
 	}
 	if err := s.DeleteLink("l3"); err != nil {
 		t.Fatalf("delete link: %v", err)
 	}
 	links, _ = s.LinksForFragrance("f1")
-	if len(links) != 1 || links[0].Retailer != "FragranceNet" {
+	if len(links) != 1 || links[0].Label != "Amazon" {
 		t.Fatalf("after remove: %+v", links)
 	}
 	// Removing the last link leaves the fragrance with no links.
-	if err := s.DeleteLink("l2"); err != nil {
+	if err := s.DeleteLink("l1"); err != nil {
 		t.Fatalf("delete last link: %v", err)
 	}
 	links, _ = s.LinksForFragrance("f1")
@@ -130,6 +106,62 @@ func TestStoreAddRemoveLink(t *testing.T) {
 	}
 	if _, err := s.GetFragrance("f1"); err != nil {
 		t.Fatalf("fragrance must survive link deletion: %v", err)
+	}
+}
+
+// TestStoreMigrateV1ToV2 proves an existing price-tracking database
+// opens after the pivot: retailer names become labels, price columns
+// go, and the version advances. Price history is discarded by design.
+func TestStoreMigrateV1ToV2(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	// Hand-build a v1 database: old columns, one priced row, version 1.
+	raw, err := sql.Open("sqlite", fmt.Sprintf("file:%s", path))
+	if err != nil {
+		t.Fatalf("raw open: %v", err)
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)`,
+		`INSERT INTO meta(key, value) VALUES('version', '1')`,
+		`CREATE TABLE fragrances (id TEXT PRIMARY KEY, brand TEXT NOT NULL, name TEXT NOT NULL, size_ml INTEGER NOT NULL, owned INTEGER NOT NULL DEFAULT 0)`,
+		`INSERT INTO fragrances(id, brand, name, size_ml, owned) VALUES('f1', 'Creed', 'Aventus', 100, 0)`,
+		`CREATE TABLE retailer_links (id TEXT PRIMARY KEY, fragrance_id TEXT NOT NULL REFERENCES fragrances(id) ON DELETE CASCADE, retailer TEXT NOT NULL, url TEXT NOT NULL, last_price_minor INTEGER, last_price_currency TEXT, last_success_at TEXT, last_attempt_at TEXT, last_failure TEXT, link_status TEXT NOT NULL DEFAULT 'never-checked')`,
+		`INSERT INTO retailer_links(id, fragrance_id, retailer, url, last_price_minor, last_price_currency, link_status) VALUES('l1', 'f1', 'Amazon', 'https://example.com/a', 11000, 'USD', 'ok')`,
+		`INSERT INTO retailer_links(id, fragrance_id, retailer, url, link_status) VALUES('l2', 'f1', 'Other shop', 'https://example.com/a', 'failed')`,
+	} {
+		if _, err := raw.Exec(stmt); err != nil {
+			_ = raw.Close()
+			t.Fatalf("build v1: %v", err)
+		}
+	}
+	_ = raw.Close()
+
+	s, err := openSQLite(path)
+	if err != nil {
+		t.Fatalf("open migrated: %v", err)
+	}
+	defer s.Close()
+	links, err := s.LinksForFragrance("f1")
+	if err != nil {
+		t.Fatalf("links after migrate: %v", err)
+	}
+	// The same URL under two retailers keeps the first row only, so
+	// the post-migration unique index always builds.
+	if len(links) != 1 || links[0].Label != "Amazon" || links[0].URL != "https://example.com/a" {
+		t.Fatalf("retailer must become label: %+v", links)
+	}
+	cols, _ := s.columnNames("retailer_links")
+	for _, c := range cols {
+		switch c {
+		case "last_price_minor", "last_price_currency", "last_success_at", "last_attempt_at", "last_failure", "link_status", "retailer":
+			t.Fatalf("column %q should be gone: %v", c, cols)
+		}
+	}
+	var version int
+	if err := s.db.QueryRow(`SELECT value FROM meta WHERE key = 'version'`).Scan(&version); err != nil {
+		t.Fatalf("version: %v", err)
+	}
+	if version != 2 {
+		t.Fatalf("version: got %d, want 2", version)
 	}
 }
 

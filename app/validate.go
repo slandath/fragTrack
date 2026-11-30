@@ -23,9 +23,9 @@ func validateSize(raw string) (int, bool) {
 	return n, true
 }
 
-// validateRetailerURL requires a well-formed http/https URL with a host
-// and no userinfo (credentials). Blank is allowed (means "skip").
-func validateRetailerURL(raw string) (string, bool) {
+// validateLinkURL requires a well-formed http/https URL with a host and
+// no userinfo (credentials). Blank is allowed (means "skip").
+func validateLinkURL(raw string) (string, bool) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return "", true
@@ -40,10 +40,12 @@ func validateRetailerURL(raw string) (string, bool) {
 	return trimmed, true
 }
 
-// validateFragranceForm checks brand, name, size, and every known retailer
-// URL field. Unknown form fields are ignored. Returns the parsed size,
-// cleaned links, and one field-level message per problem.
-func validateFragranceForm(r *http.Request) (sizeMl int, links []RetailerLink, errs []string) {
+// validateBookmarkForm checks brand, name, size, and every label/url
+// pair in the form. Pairs arrive as repeated "label" and "url" fields,
+// zipped by position; a blank pair is skipped. Unknown fields are
+// ignored. Returns the parsed size, cleaned links, and one field-level
+// message per problem.
+func validateBookmarkForm(r *http.Request) (sizeMl int, links []BookmarkLink, errs []string) {
 	if strings.TrimSpace(r.FormValue("brand")) == "" {
 		errs = append(errs, "brand: must not be empty")
 	}
@@ -56,18 +58,31 @@ func validateFragranceForm(r *http.Request) (sizeMl int, links []RetailerLink, e
 	} else {
 		sizeMl = n
 	}
-	for _, cfg := range retailerConfigs {
-		field := "url_" + cfg.Domain
-		raw := r.FormValue(field)
-		if strings.TrimSpace(raw) == "" {
+	labels := r.Form["label"]
+	urls := r.Form["url"]
+	for i := range urls {
+		var label string
+		if i < len(labels) {
+			label = labels[i]
+		}
+		rawURL := urls[i]
+		if strings.TrimSpace(label) == "" && strings.TrimSpace(rawURL) == "" {
 			continue
 		}
-		clean, ok := validateRetailerURL(raw)
-		if !ok {
-			errs = append(errs, field+": must be a valid http(s) URL")
+		if strings.TrimSpace(label) == "" {
+			errs = append(errs, "label: must not be empty")
 			continue
 		}
-		links = append(links, RetailerLink{ID: newID(), Retailer: cfg.Name, URL: clean})
+		clean, ok := validateLinkURL(rawURL)
+		if !ok || clean == "" {
+			errs = append(errs, "url: must be a valid http(s) URL")
+			continue
+		}
+		links = append(links, BookmarkLink{
+			ID:    newID(),
+			Label: strings.TrimSpace(label),
+			URL:   clean,
+		})
 	}
 	return sizeMl, links, errs
 }

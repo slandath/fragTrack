@@ -17,7 +17,7 @@
       <h1 class="h4">Fragrance list</h1>
 
       <h2 class="h6 mt-4">Add a fragrance</h2>
-      <form method="post" action="/fragrances">
+      <form method="post" action="/fragrances" data-bookmark-form>
         <div class="row g-2">
           <div class="col-md-3">
             <input class="form-control" name="brand" placeholder="Brand" required />
@@ -38,17 +38,40 @@
             <button class="btn btn-primary w-100" type="submit">Add</button>
           </div>
         </div>
+        <script>
+          document.querySelector("[data-bookmark-form]").addEventListener("submit", (e) => {
+            const labels = e.target.querySelectorAll('input[name="label"]');
+            const urls = e.target.querySelectorAll('input[name="url"]');
+            for (let i = 0; i < urls.length; i++) {
+              const label = labels[i] ? labels[i].value.trim() : "";
+              const url = urls[i] ? urls[i].value.trim() : "";
+              if ((label === "") !== (url === "")) {
+                e.preventDefault();
+                alert("Each bookmark needs both a label and a URL, or leave the row blank.");
+                return;
+              }
+            }
+          });
+        </script>
         <p class="text-muted small mt-2">
-          Retailer links (paste once; leave one blank to skip a retailer)
+          Purchase bookmarks (optional — more can be added later from the buy view)
         </p>
-        {{ range .Retailers }}
         <div class="row g-2 mb-1">
-          <div class="col-md-3 py-1"><span class="text-muted">{{ .Name }}</span></div>
+          <div class="col-md-3">
+            <input class="form-control" name="label" placeholder="Label (e.g. Amazon)" />
+          </div>
           <div class="col-md-9">
-            <input class="form-control" name="url_{{ .Domain }}" placeholder="https://…" />
+            <input class="form-control" name="url" type="url" placeholder="https://…" />
           </div>
         </div>
-        {{ end }}
+        <div class="row g-2 mb-1">
+          <div class="col-md-3">
+            <input class="form-control" name="label" placeholder="Label (e.g. Brand store)" />
+          </div>
+          <div class="col-md-9">
+            <input class="form-control" name="url" type="url" placeholder="https://…" />
+          </div>
+        </div>
       </form>
 
       {{ if .Fragrances }}

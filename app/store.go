@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -14,17 +15,22 @@ import (
 type Store interface {
 	ListFragrances(owned *bool) ([]Fragrance, error)
 	GetFragrance(id string) (*Fragrance, error)
-	CreateFragrance(f Fragrance, links []RetailerLink) error
-	UpdateFragrance(f Fragrance, links []RetailerLink) error
+	CreateFragrance(f Fragrance, links []BookmarkLink) error
+	// UpdateFragrance rewrites only the fragrance row. Bookmarks are
+	// owned by the add/delete link operations and are never rewritten
+	// here, so an edit cannot clobber a concurrent bookmark change.
+	UpdateFragrance(f Fragrance) error
 	DeleteFragrance(id string) error
-	AddLink(fragranceID string, link RetailerLink) error
+	AddLink(fragranceID string, link BookmarkLink) error
 	DeleteLink(linkID string) error
-	LinksForFragrance(fragranceID string) ([]RetailerLink, error)
-	RecordAttempt(linkID string, at time.Time, status string, reason string) error
-	RecordSuccess(linkID string, at time.Time, priceMinor int64, currency string) error
+	LinksForFragrance(fragranceID string) ([]BookmarkLink, error)
 	Backup(dir string) (string, error)
 	Close() error
 }
+
+// ErrDuplicateURL reports an exact-URL bookmark that already exists for
+// the fragrance. Handlers map it to 409 Conflict.
+var ErrDuplicateURL = errors.New("url already saved for this fragrance")
 
 type sqliteStore struct {
 	db   *sql.DB
@@ -60,14 +66,8 @@ func (s *sqliteStore) ensureSchema() error {
 		`CREATE TABLE IF NOT EXISTS retailer_links (
 			id TEXT PRIMARY KEY,
 			fragrance_id TEXT NOT NULL REFERENCES fragrances(id) ON DELETE CASCADE,
-			retailer TEXT NOT NULL,
-			url TEXT NOT NULL,
-			last_price_minor INTEGER,
-			last_price_currency TEXT,
-			last_success_at TEXT,
-			last_attempt_at TEXT,
-			last_failure TEXT,
-			link_status TEXT NOT NULL DEFAULT 'never-checked'
+			label TEXT NOT NULL,
+			url TEXT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_links_fragrance ON retailer_links(fragrance_id)`,
 	}
@@ -76,26 +76,88 @@ func (s *sqliteStore) ensureSchema() error {
 			return err
 		}
 	}
-	// Existing databases predate last_failure: add it in place so the
-	// dashboard keeps its history instead of refusing to open.
-	if err := s.ensureColumn("retailer_links", "last_failure", "TEXT"); err != nil {
-		return err
-	}
 	var version int
 	err := s.db.QueryRow(`SELECT value FROM meta WHERE key = 'version'`).Scan(&version)
 	if err == sql.ErrNoRows {
 		if _, err := s.db.Exec(`INSERT INTO meta(key, value) VALUES('version', ?)`, schemaVersion); err != nil {
 			return err
 		}
-		return nil
+	} else if err != nil {
+		return err
+	} else {
+		if version > schemaVersion {
+			return fmt.Errorf("database schema version %d is newer than supported %d", version, schemaVersion)
+		}
+		if version < 2 {
+			if err := s.migrateV1ToV2(); err != nil {
+				return err
+			}
+		}
 	}
+	// The unique index is created only after any migration has deduped
+	// old rows: a v1 database may hold one URL under two retailers,
+	// and creating it earlier would refuse to open a valid database.
+	_, err = s.db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_links_fragrance_url ON retailer_links(fragrance_id, url)`)
+	return err
+}
+
+// migrateV1ToV2 converts a price-tracking database to bookmarks: the
+// retailer name becomes the freeform label, price/freshness columns go,
+// and exact-URL duplicates are rejected going forward. Price history is
+// discarded (owner decision, grill 2026-11-28). A v1 database may hold
+// one URL under two retailers; the migration keeps the first row and
+// drops the rest so the post-migration unique index always builds.
+func (s *sqliteStore) migrateV1ToV2() error {
+	cols, err := s.columnNames("retailer_links")
 	if err != nil {
 		return err
 	}
-	if version > schemaVersion {
-		return fmt.Errorf("database schema version %d is newer than supported %d", version, schemaVersion)
+	has := func(name string) bool {
+		for _, c := range cols {
+			if c == name {
+				return true
+			}
+		}
+		return false
 	}
-	return nil
+	if has("retailer") && !has("label") {
+		if _, err := s.db.Exec(`ALTER TABLE retailer_links RENAME COLUMN retailer TO label`); err != nil {
+			return err
+		}
+	}
+	for _, c := range []string{"last_price_minor", "last_price_currency", "last_success_at", "last_attempt_at", "last_failure", "link_status"} {
+		if has(c) {
+			if _, err := s.db.Exec(fmt.Sprintf(`ALTER TABLE retailer_links DROP COLUMN %s`, c)); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := s.db.Exec(`DELETE FROM retailer_links WHERE rowid NOT IN (
+		SELECT MIN(rowid) FROM retailer_links GROUP BY fragrance_id, url)`); err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`UPDATE meta SET value = '2' WHERE key = 'version'`)
+	return err
+}
+
+func (s *sqliteStore) columnNames(table string) ([]string, error) {
+	rows, err := s.db.Query(fmt.Sprintf(`PRAGMA table_info(%s)`, table))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var cid int
+		var name, typ string
+		var notNull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &dflt, &pk); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
 }
 
 func (s *sqliteStore) ListFragrances(owned *bool) ([]Fragrance, error) {
@@ -139,7 +201,7 @@ func (s *sqliteStore) GetFragrance(id string) (*Fragrance, error) {
 	return &f, nil
 }
 
-func (s *sqliteStore) CreateFragrance(f Fragrance, links []RetailerLink) error {
+func (s *sqliteStore) CreateFragrance(f Fragrance, links []BookmarkLink) error {
 	return s.tx(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`INSERT INTO fragrances(id, brand, name, size_ml, owned)
 			VALUES(?, ?, ?, ?, ?)`, f.ID, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned)); err != nil {
@@ -149,26 +211,19 @@ func (s *sqliteStore) CreateFragrance(f Fragrance, links []RetailerLink) error {
 	})
 }
 
-func (s *sqliteStore) UpdateFragrance(f Fragrance, links []RetailerLink) error {
-	return s.tx(func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`UPDATE fragrances SET brand = ?, name = ?, size_ml = ?, owned = ?
-			WHERE id = ?`, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned), f.ID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DELETE FROM retailer_links WHERE fragrance_id = ?`, f.ID); err != nil {
-			return err
-		}
-		return insertLinks(tx, f.ID, links)
-	})
+func (s *sqliteStore) UpdateFragrance(f Fragrance) error {
+	_, err := s.db.Exec(`UPDATE fragrances SET brand = ?, name = ?, size_ml = ?, owned = ?
+		WHERE id = ?`, f.Brand, f.Name, f.SizeMl, boolInt(f.Owned), f.ID)
+	return err
 }
 
-func insertLinks(tx *sql.Tx, fragranceID string, links []RetailerLink) error {
+func insertLinks(tx *sql.Tx, fragranceID string, links []BookmarkLink) error {
 	for _, l := range links {
 		if strings.TrimSpace(l.URL) == "" {
 			continue
 		}
-		if _, err := tx.Exec(`INSERT INTO retailer_links(id, fragrance_id, retailer, url, link_status)
-			VALUES(?, ?, ?, ?, 'never-checked')`, l.ID, fragranceID, l.Retailer, l.URL); err != nil {
+		if _, err := tx.Exec(`INSERT INTO retailer_links(id, fragrance_id, label, url)
+			VALUES(?, ?, ?, ?)`, l.ID, fragranceID, l.Label, l.URL); err != nil {
 			return err
 		}
 	}
@@ -180,18 +235,23 @@ func (s *sqliteStore) DeleteFragrance(id string) error {
 	return err
 }
 
-// AddLink adds one retailer URL to a fragrance. If the fragrance
-// already has a link for that retailer, the URL is replaced and the
-// previous snapshot (price, freshness) is cleared, so a stale price
-// is never shown for a new URL.
-func (s *sqliteStore) AddLink(fragranceID string, link RetailerLink) error {
+// AddLink saves one bookmark for a fragrance. Labels are freeform and
+// several bookmarks may coexist; only an exact-URL duplicate is
+// rejected, so nothing is ever silently overwritten.
+// AddLink saves one bookmark. An exact-URL duplicate for the same
+// fragrance is rejected with ErrDuplicateURL instead of replacing.
+func (s *sqliteStore) AddLink(fragranceID string, link BookmarkLink) error {
 	return s.tx(func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`DELETE FROM retailer_links WHERE fragrance_id = ? AND retailer = ?`,
-			fragranceID, link.Retailer); err != nil {
+		var count int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM retailer_links
+			WHERE fragrance_id = ? AND url = ?`, fragranceID, link.URL).Scan(&count); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`INSERT INTO retailer_links(id, fragrance_id, retailer, url, link_status)
-			VALUES(?, ?, ?, ?, 'never-checked')`, link.ID, fragranceID, link.Retailer, link.URL)
+		if count > 0 {
+			return ErrDuplicateURL
+		}
+		_, err := tx.Exec(`INSERT INTO retailer_links(id, fragrance_id, label, url)
+			VALUES(?, ?, ?, ?)`, link.ID, fragranceID, link.Label, link.URL)
 		return err
 	})
 }
@@ -201,84 +261,22 @@ func (s *sqliteStore) DeleteLink(linkID string) error {
 	return err
 }
 
-func (s *sqliteStore) ensureColumn(table, column, colType string) error {
-	rows, err := s.db.Query(fmt.Sprintf(`PRAGMA table_info(%s)`, table))
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	found := false
-	for rows.Next() {
-		var cid int
-		var name, typ string
-		var notNull, pk int
-		var dflt sql.NullString
-		if err := rows.Scan(&cid, &name, &typ, &notNull, &dflt, &pk); err != nil {
-			return err
-		}
-		if name == column {
-			found = true
-			break
-		}
-	}
-	if found {
-		return nil
-	}
-	_, err = s.db.Exec(fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s`, table, column, colType))
-	return err
-}
-
-func (s *sqliteStore) LinksForFragrance(fragranceID string) ([]RetailerLink, error) {
-	rows, err := s.db.Query(`SELECT id, fragrance_id, retailer, url,
-		last_price_minor, last_price_currency, last_success_at, last_attempt_at, last_failure, link_status
-		FROM retailer_links WHERE fragrance_id = ? ORDER BY retailer COLLATE NOCASE ASC`, fragranceID)
+func (s *sqliteStore) LinksForFragrance(fragranceID string) ([]BookmarkLink, error) {
+	rows, err := s.db.Query(`SELECT id, fragrance_id, label, url
+		FROM retailer_links WHERE fragrance_id = ? ORDER BY label COLLATE NOCASE ASC`, fragranceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []RetailerLink
+	var out []BookmarkLink
 	for rows.Next() {
-		var l RetailerLink
-		var minor sql.NullInt64
-		var curr sql.NullString
-		var success, attempt, failure sql.NullString
-		if err := rows.Scan(&l.ID, &l.FragranceID, &l.Retailer, &l.URL,
-			&minor, &curr, &success, &attempt, &failure, &l.LinkStatus); err != nil {
+		var l BookmarkLink
+		if err := rows.Scan(&l.ID, &l.FragranceID, &l.Label, &l.URL); err != nil {
 			return nil, err
 		}
-		if minor.Valid {
-			v := minor.Int64
-			l.LastPriceMinor = &v
-		}
-		if curr.Valid {
-			v := curr.String
-			l.LastPriceCurrency = &v
-		}
-		if failure.Valid && failure.String != "" {
-			v := failure.String
-			l.LastFailure = &v
-		}
-		l.LastSuccessAt = parseTime(success)
-		l.LastAttemptAt = parseTime(attempt)
 		out = append(out, l)
 	}
 	return out, rows.Err()
-}
-
-func (s *sqliteStore) RecordAttempt(linkID string, at time.Time, status string, reason string) error {
-	_, err := s.db.Exec(`UPDATE retailer_links SET last_attempt_at = ?, link_status = ?,
-		last_failure = ? WHERE id = ?`,
-		at.UTC().Format(time.RFC3339), status, reason, linkID)
-	return err
-}
-
-func (s *sqliteStore) RecordSuccess(linkID string, at time.Time, priceMinor int64, currency string) error {
-	ts := at.UTC().Format(time.RFC3339)
-	_, err := s.db.Exec(`UPDATE retailer_links
-		SET last_price_minor = ?, last_price_currency = ?, last_success_at = ?,
-		last_attempt_at = ?, last_failure = NULL, link_status = 'ok'
-		WHERE id = ?`, priceMinor, currency, ts, ts, linkID)
-	return err
 }
 
 // Backup checkpoints the WAL then copies the self-contained database file.
@@ -302,17 +300,6 @@ func (s *sqliteStore) tx(fn func(*sql.Tx) error) error {
 		return err
 	}
 	return tx.Commit()
-}
-
-func parseTime(ns sql.NullString) *time.Time {
-	if !ns.Valid || ns.String == "" {
-		return nil
-	}
-	t, err := time.Parse(time.RFC3339, ns.String)
-	if err != nil {
-		return nil
-	}
-	return &t
 }
 
 func boolInt(b bool) int {

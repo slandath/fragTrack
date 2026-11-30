@@ -44,47 +44,57 @@
             <button class="btn btn-primary w-100" type="submit">Save</button>
           </div>
         </div>
-        <div class="mt-2">
-          {{ range $.Links }}
-          <div class="row g-2 mb-1">
-            <div class="col-md-3 py-1"><span class="text-muted">{{ .Retailer }}</span></div>
-            <div class="col-md-9">
-              <input
-                class="form-control"
-                name="url_{{ retailerDomain .Retailer }}"
-                value="{{ .URL }}"
-              />
-            </div>
-          </div>
-          {{ else }}
-          <p class="text-muted">No links yet. Add retailer links below.</p>
-          {{ end }}
-        </div>
       </form>
 
-      <p class="text-muted small mt-3">Last known snapshot (comparison runs from the buy view):</p>
-      <table class="table table-sm">
-        <thead>
-          <tr>
-            <th>Retailer</th>
-            <th>Price</th>
-            <th>Freshness</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{ range .Links }}
-          <tr>
-            <td>{{ .Retailer }}</td>
-            <td>{{ formatPrice . }}</td>
-            <td>{{ rowStatus . }}</td>
-          </tr>
-          {{ else }}
-          <tr>
-            <td colspan="3" class="text-muted">No links.</td>
-          </tr>
-          {{ end }}
-        </tbody>
-      </table>
+      <h2 class="h6 mt-4">Bookmarks</h2>
+      {{ range .Links }}
+      <div class="row g-2 mb-1 align-items-center">
+        <div class="col-md-3 py-1"><span>{{ .Label }}</span></div>
+        <div class="col-md-7 py-1 text-break">
+          <a href="{{ .URL }}" target="_blank" rel="noopener">{{ .URL }}</a>
+        </div>
+        <div class="col-md-2">
+          <form
+            method="post"
+            action="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/delete"
+            onsubmit="return confirm('Remove this bookmark?');"
+          >
+            <button class="btn btn-sm btn-outline-danger w-100" type="submit">Remove</button>
+          </form>
+        </div>
+      </div>
+      {{ else }}
+      <p class="text-muted">No bookmarks yet. Add a purchase link below.</p>
+      {{ end }}
+
+      <form method="post" action="/fragrances/{{ .Fragrance.ID }}/links" class="mt-2">
+        <div class="row g-2">
+          <div class="col-md-3">
+            <label class="visually-hidden" for="label">Label</label>
+            <input
+              class="form-control"
+              id="label"
+              name="label"
+              placeholder="Label (e.g. Amazon)"
+              required
+            />
+          </div>
+          <div class="col-md-7">
+            <label class="visually-hidden" for="url">URL</label>
+            <input
+              class="form-control"
+              id="url"
+              name="url"
+              type="url"
+              placeholder="https://…"
+              required
+            />
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-outline-primary w-100" type="submit">Add link</button>
+          </div>
+        </div>
+      </form>
     </div>
   </body>
 </html>

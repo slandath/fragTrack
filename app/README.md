@@ -1,6 +1,9 @@
 # fragTrack Go app
 
-Single-user cologne buy list — one Go process, SQLite file.
+Single-user cologne buy list — one Go process, SQLite file. Fragrances
+carry freeform purchase bookmarks (label + URL) for click-through
+buying. There is no price scraping: no fetcher, no browser, no
+background jobs.
 
 ## Run
 
@@ -19,14 +22,12 @@ Visit `http://localhost:3000/?key=change-me` once (secret becomes a cookie). All
 
 One SQLite file (WAL). Each backup checkpoints (`PRAGMA wal_checkpoint`) first, so the copy is self-contained — an uncheckpointed copy is not a backup. Restore: stop, copy back to `DATA_PATH`, start. Pull off Railway: `railway volume files download /backups ./backups`.
 
-Schema version lives in `meta(version)`. Startup only creates tables and adds nullable/defaulted columns (additive-only); a newer-version DB refuses to start.
+Schema version lives in `meta(version)` (current: 2). Version 2 migrated the old price-tracking tables to bookmarks: retailer names became freeform labels, price/freshness columns were dropped (history discarded by owner decision), exact-URL duplicates are rejected. A newer-version DB refuses to start.
 
-## Retailers
+## Bookmarks
 
-Configs live in `retailers.go` — one entry + one `fixtures/` file + one price test per retailer. Links are pasted per fragrance in the UI.
-
-Fetch is plain HTTP, no browser in the request path. Blocked retailers (403/401/429, e.g. CamelCamelCamel, FragranceNet, FragranceX) stay `blocked` with the reason in the freshness cell and `last_failure`; the fallback is the row's `Open` link.
+Links are label + URL, both freeform, several per fragrance. Duplicates are rejected by exact URL (409). Both the forms (required attributes, URL input) and the server (non-empty label, well-formed http/https URL, no credentials) validate; the server is the real gate.
 
 ## Deploy (Railway)
 
-Build from `app/Dockerfile` (repo root also holds the legacy Node app, so set the service Dockerfile path explicitly). Mount the volume at the data dir, export `APP_SECRET`. PR Environments give per-PR previews — check health + one add/refresh/delete round-trip before merging.
+Build from `app/Dockerfile` (repo root also holds the legacy Node app, so set the service Dockerfile path explicitly). Mount the volume at the data dir, export `APP_SECRET`. PR Environments give per-PR previews — check health + one add/delete round-trip before merging.

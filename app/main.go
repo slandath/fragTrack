@@ -10,16 +10,11 @@ import (
 	"time"
 )
 
-//go:embed templates/*.html static/app.js
+//go:embed templates/*.html
 var assets embed.FS
 
 func mustTemplates() *template.Template {
-	funcs := template.FuncMap{
-		"formatPrice":    formatPrice,
-		"rowStatus":      rowStatus,
-		"retailerDomain": retailerDomainForName,
-	}
-	tpl, err := template.New("fragtrack").Funcs(funcs).ParseFS(assets, "templates/*.html")
+	tpl, err := template.New("fragtrack").ParseFS(assets, "templates/*.html")
 	if err != nil {
 		log.Fatalf("parse templates: %v", err)
 	}
@@ -51,13 +46,13 @@ func main() {
 		}
 	}
 
-	srv := newServer(store, newHTTPFetcher(), mustTemplates())
+	srv := newServer(store, mustTemplates())
 	handler := requireSecret(secret, srv.routes())
 	httpServer := &http.Server{
 		Addr:         ":" + port,
 		Handler:      handler,
 		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 0, // SSE streams ride long-lived connections
+		WriteTimeout: 30 * time.Second,
 	}
 	log.Printf("listening on :%s (data: %s)", port, dataPath)
 	log.Fatal(httpServer.ListenAndServe())
