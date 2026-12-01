@@ -21,6 +21,7 @@ func (s *server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /", s.listPage)
+	mux.HandleFunc("GET /add", s.addPage)
 	mux.HandleFunc("GET /buy", s.buyPage)
 	mux.HandleFunc("GET /fragrance/{id}", s.detailPage)
 	mux.HandleFunc("POST /fragrances", s.createFragrance)
@@ -59,6 +60,14 @@ func (s *server) listPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, "list", listData{Fragrances: fragrances})
+}
+
+// addPage renders the dedicated add-fragrance form: 10ML search input
+// on top, visible basic inputs, and a collapsed manual-details section
+// for hand-entering reference data when the lookup fails or finds
+// nothing (issue #70).
+func (s *server) addPage(w http.ResponseWriter, r *http.Request) {
+	s.render(w, "add", nil)
 }
 
 type buyRow struct {

@@ -458,6 +458,44 @@ func TestEditClearsStaleReferenceInfo(t *testing.T) {
 	}
 }
 
+// TestAddPageSplit pins the issue #70 page split: /add serves the
+// standalone add form (lookup search plus the collapsed manual-details
+// inputs for every reference field), while / renders the wish-list
+// table with no trace of the form.
+func TestAddPageSplit(t *testing.T) {
+	s := newTestStore(t)
+	srv := newServer(s, mustTemplates())
+	h := requireSecret("s3cret", srv.routes())
+
+	rec := postForm(t, h, http.MethodGet, "/add", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add page: %d %q", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"fragrance-search", "Enter details manually",
+		`name="accords"`, `name="ten_ml_id"`, `name="frag_year"`,
+		`name="gender"`, `name="family"`, `name="key_notes"`,
+		`name="character"`, `name="info_url"`,
+		`action="/fragrances"`,
+		`href="/buy"`, `href="/"`, `href="/add"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("add page must contain %q", want)
+		}
+	}
+
+	rec = postForm(t, h, http.MethodGet, "/", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wish list: %d %q", rec.Code, rec.Body.String())
+	}
+	for _, gone := range []string{"fragrance-search", `action="/fragrances"`, "Enter details manually"} {
+		if strings.Contains(rec.Body.String(), gone) {
+			t.Fatalf("wish list must not contain the add form (%q)", gone)
+		}
+	}
+}
+
 func TestEditPreservesBookmarks(t *testing.T) {
 	s := newTestStore(t)
 	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
