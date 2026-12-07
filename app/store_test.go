@@ -109,6 +109,31 @@ func TestStoreAddRemoveLink(t *testing.T) {
 	}
 }
 
+// TestStoreDeleteFragranceCascadesLinks proves deleting a fragrance
+// removes its links: foreign keys are enforced at open, so orphan
+// links (as found in the pre-sunset production database) cannot
+// accumulate.
+func TestStoreDeleteFragranceCascadesLinks(t *testing.T) {
+	s := newTestStore(t)
+	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
+	if err := s.CreateFragrance(f, []BookmarkLink{
+		{ID: "l1", FragranceID: "f1", Label: "Shop", URL: "https://example.com/a"},
+		{ID: "l2", FragranceID: "f1", Label: "Store", URL: "https://example.com/b"},
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := s.DeleteFragrance("f1"); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM retailer_links`).Scan(&n); err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	if n != 0 {
+		t.Fatalf("expected cascade delete of links, %d remain", n)
+	}
+}
+
 // TestStoreMigrateV1ToV2 proves an existing price-tracking database
 // opens after the pivot: retailer names become labels, price columns
 // go, and the version advances. Price history is discarded by design.
