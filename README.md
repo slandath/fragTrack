@@ -57,4 +57,4 @@ GitHub Actions runs the same four jobs on every PR (see `.github/workflows/go.ym
 
 ## Deployment
 
-One Railway service built from `app/Dockerfile`, with the SQLite file on a mounted volume at the data dir and `APP_SECRET` exported. The Go service currently runs alongside the legacy Node stack; the legacy deployment is removed once the owner verifies the Go service in production — see [Remove deployment of the old Node backend · #68](https://github.com/slandath/fragTrack/issues/68).
+One Railway service built from `app/Dockerfile`, with the SQLite file on a mounted volume at the data dir and `APP_SECRET` exported. The legacy Node/Postgres stack was sunset on 2026-12-07 after all fragrances and links were migrated into the Go database — see [Remove deployment of the old Node backend · #68](https://github.com/slandath/fragTrack/issues/68).
