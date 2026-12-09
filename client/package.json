@@ -16,7 +16,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-query": "^5.101.4",
     "@trpc/client": "11.18.0",
-    "@trpc/react-query": "11.18.0",
+    "@trpc/react-query": "11.28.5",
     "better-auth": "^1.6.25",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
