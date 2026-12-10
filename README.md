@@ -1,13 +1,13 @@
 # Frag Tracker
 
-A single-user cologne buy list. Keep a short list of fragrances you like or want. When a bottle runs out, open buy mode, pick the next one, and click through to a retailer to buy it.
+A single-user cologne buy list. Keep a short list of fragrances you like or want. When a bottle runs out, open the wish list, pick the next one, and click through to a retailer to buy it.
 
 One Go process serves the pages and stores the data. There is no price tracking, no scraping, no background jobs, and no login system.
 
 ## Features
 
 - Capture a fragrance in seconds: brand, name, size, and an owned/not-owned flag.
-- Buy mode: the not-owned list, ordered alphabetically by brand and name.
+- Wish list: the not-owned fragrances, ordered alphabetically by brand and name, each linking to its detail page.
 - Purchase bookmarks: freeform label + URL links per fragrance, several allowed. Exact-URL duplicates are rejected.
 - Optional 10ML lookup while adding: picking a match fills brand, name, accords, year, gender, family, key notes, the character blurb, and the 10ML link. No image comes back from that API, so none is stored.
 - Collapsible "10ML info" panel on the list and detail pages showing the stored lookup data.
@@ -18,7 +18,7 @@ One Go process serves the pages and stores the data. There is no price tracking,
 - **Backend:** Go with the standard library only (`net/http`, `html/template`, `encoding/json`, `database/sql`).
 - **Storage:** one SQLite file (cgo-free pure-Go driver) on a Railway Volume, behind a small `Store` interface. No ORM, no migration framework.
 - **Frontend:** server-rendered HTML with Bootstrap CSS via CDN. No JavaScript framework, no build step.
-- **Live code:** `app/`. (The legacy Node `server/` + `client/` directories are dead and pending removal — see [Remove deployment of the old Node backend · #68](https://github.com/slandath/fragTrack/issues/68).)
+- **Live code:** `app/` — the Go service. (The retired Node stack was removed from the repo — see [Remove legacy Node stack files from the repo · #78](https://github.com/slandath/fragTrack/issues/78). History survives in git and specs 01–08.)
 
 ## Run Locally
 
