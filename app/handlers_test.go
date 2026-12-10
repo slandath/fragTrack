@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -546,5 +547,53 @@ func TestHandlerAuthGate(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("healthz got %d, want 200", rec.Code)
+	}
+}
+
+// TestDarkLuxeTheme pins the spec 11 theme contract: every page renders
+// the dark color mode with the shared gold palette, and no template
+// hardcodes hex colors outside the theme block.
+func TestDarkLuxeTheme(t *testing.T) {
+	s := newTestStore(t)
+	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
+	if err := s.CreateFragrance(f, nil); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	srv := newServer(s, mustTemplates())
+	handler := requireSecret("s3cret", srv.routes())
+
+	call := func(method, target string) string {
+		sep := "?key="
+		if strings.Contains(target, "?") {
+			sep = "&key="
+		}
+		req := httptest.NewRequest(method, target+sep+"s3cret", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: got %d, want 200", target, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	pages := map[string]string{
+		"wish list": call(http.MethodGet, "/"),
+		"owned":     call(http.MethodGet, "/?owned=true"),
+		"detail":    call(http.MethodGet, "/fragrance/f1"),
+		"add":       call(http.MethodGet, "/add"),
+	}
+	hexOutsideStyle := regexp.MustCompile(`(?i)#[0-9a-f]{3,8}\b`)
+	styleBlock := regexp.MustCompile(`(?s)<style>.*?</style>`)
+	for name, body := range pages {
+		if !strings.Contains(body, `data-bs-theme="dark"`) {
+			t.Fatalf("%s: missing dark color mode", name)
+		}
+		if !strings.Contains(body, "--bs-primary: #c9a227") {
+			t.Fatalf("%s: missing gold palette", name)
+		}
+		until := styleBlock.ReplaceAllString(body, "")
+		if hexOutsideStyle.MatchString(until) {
+			t.Fatalf("%s: hardcoded hex color outside theme block", name)
+		}
 	}
 }
