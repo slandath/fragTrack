@@ -20,9 +20,9 @@ func newServer(store Store, tpl *template.Template) *server {
 func (s *server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
-	mux.HandleFunc("GET /", s.listPage)
+	mux.HandleFunc("GET /{$}", s.listPage)
 	mux.HandleFunc("GET /add", s.addPage)
-	mux.HandleFunc("GET /buy", s.buyPage)
+
 	mux.HandleFunc("GET /fragrance/{id}", s.detailPage)
 	mux.HandleFunc("POST /fragrances", s.createFragrance)
 	mux.HandleFunc("POST /fragrances/{id}/edit", s.editFragrance)
@@ -54,6 +54,12 @@ func (s *server) listPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	// The wish list is the not-owned overview; the parameter only
+	// opts into the full or owned picture (spec 10).
+	if owned == nil {
+		notOwned := false
+		owned = &notOwned
+	}
 	fragrances, err := s.store.ListFragrances(owned)
 	if err != nil {
 		http.Error(w, "list fragrances", http.StatusInternalServerError)
@@ -68,34 +74,6 @@ func (s *server) listPage(w http.ResponseWriter, r *http.Request) {
 // nothing (issue #70).
 func (s *server) addPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "add", nil)
-}
-
-type buyRow struct {
-	Fragrance Fragrance
-	Links     []BookmarkLink
-}
-
-type buyData struct {
-	Rows []buyRow
-}
-
-func (s *server) buyPage(w http.ResponseWriter, r *http.Request) {
-	owned := false
-	fragrances, err := s.store.ListFragrances(&owned)
-	if err != nil {
-		http.Error(w, "list fragrances", http.StatusInternalServerError)
-		return
-	}
-	var data buyData
-	for _, f := range fragrances {
-		links, err := s.store.LinksForFragrance(f.ID)
-		if err != nil {
-			http.Error(w, "list links", http.StatusInternalServerError)
-			return
-		}
-		data.Rows = append(data.Rows, buyRow{Fragrance: f, Links: links})
-	}
-	s.render(w, "buy", data)
 }
 
 type detailData struct {
@@ -157,7 +135,7 @@ func (s *server) createFragrance(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "create fragrance", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/buy?owned=false", http.StatusSeeOther)
+	http.Redirect(w, r, "/fragrance/"+f.ID, http.StatusSeeOther)
 }
 
 func (s *server) editFragrance(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +150,7 @@ func (s *server) editFragrance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The edit form carries no links; bookmarks are managed from the
-	// detail and buy views. Validate the fragrance fields only.
+	// detail view. Validate the fragrance fields only.
 	brand := strings.TrimSpace(r.FormValue("brand"))
 	name := strings.TrimSpace(r.FormValue("name"))
 	size, sizeOK := validateSize(r.FormValue("size_ml"))
@@ -212,7 +190,7 @@ func (s *server) editFragrance(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "update fragrance", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/fragrance/"+id, http.StatusSeeOther)
 }
 
 // linkCount counts the non-blank URL pairs in one submission.
@@ -274,7 +252,7 @@ func (s *server) addLink(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "add link", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/buy", http.StatusSeeOther)
+	http.Redirect(w, r, "/fragrance/"+id, http.StatusSeeOther)
 }
 
 // deleteLink removes one bookmark. Removing the last link is fine; the
@@ -284,7 +262,7 @@ func (s *server) deleteLink(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "delete link", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/buy", http.StatusSeeOther)
+	http.Redirect(w, r, "/fragrance/"+r.PathValue("id"), http.StatusSeeOther)
 }
 
 func (s *server) deleteFragrance(w http.ResponseWriter, r *http.Request) {

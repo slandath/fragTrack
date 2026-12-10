@@ -21,7 +21,7 @@ func TestRequireSecret(t *testing.T) {
 	}
 
 	// Missing secret is rejected.
-	req = httptest.NewRequest(http.MethodGet, "/buy", nil)
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
@@ -29,7 +29,7 @@ func TestRequireSecret(t *testing.T) {
 	}
 
 	// Query param works and sets the cookie.
-	req = httptest.NewRequest(http.MethodGet, "/buy?key=s3cret", nil)
+	req = httptest.NewRequest(http.MethodGet, "/?key=s3cret", nil)
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -40,7 +40,7 @@ func TestRequireSecret(t *testing.T) {
 	}
 
 	// Cookie works on subsequent requests.
-	req = httptest.NewRequest(http.MethodGet, "/buy", nil)
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: cookieName, Value: "s3cret"})
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)

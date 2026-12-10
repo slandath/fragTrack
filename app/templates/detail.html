@@ -13,7 +13,7 @@
   <body>
     <div class="container py-3">
       <nav class="mb-3">
-        <a href="/buy">Buy mode</a> · <a href="/">Wish list</a> · <a href="/add">Add</a>
+        <a href="/">Wish list</a> · <a href="/?owned=true">Owned</a> · <a href="/add">Add</a>
       </nav>
 
       <h1 class="h4">{{ .Fragrance.Brand }} {{ .Fragrance.Name }}</h1>
@@ -49,26 +49,28 @@
         </div>
       </form>
 
-      <h2 class="h6 mt-4">Bookmarks</h2>
-      {{ range .Links }}
-      <div class="row g-2 mb-1 align-items-center">
-        <div class="col-md-3 py-1"><span>{{ .Label }}</span></div>
-        <div class="col-md-7 py-1 text-break">
-          <a href="{{ .URL }}" target="_blank" rel="noopener">{{ .URL }}</a>
+      <details class="mt-4">
+        <summary>Bookmarks ({{ len .Links }})</summary>
+        {{ range .Links }}
+        <div class="row g-2 mb-1 align-items-center">
+          <div class="col-md-3 py-1"><span>{{ .Label }}</span></div>
+          <div class="col-md-7 py-1 text-break">
+            <a href="{{ .URL }}" target="_blank" rel="noopener">{{ .URL }}</a>
+          </div>
+          <div class="col-md-2">
+            <form
+              method="post"
+              action="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/delete"
+              onsubmit="return confirm('Remove this bookmark?');"
+            >
+              <button class="btn btn-sm btn-outline-danger w-100" type="submit">Remove</button>
+            </form>
+          </div>
         </div>
-        <div class="col-md-2">
-          <form
-            method="post"
-            action="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/delete"
-            onsubmit="return confirm('Remove this bookmark?');"
-          >
-            <button class="btn btn-sm btn-outline-danger w-100" type="submit">Remove</button>
-          </form>
-        </div>
-      </div>
-      {{ else }}
-      <p class="text-muted">No bookmarks yet. Add a purchase link below.</p>
-      {{ end }}
+        {{ else }}
+        <p class="text-muted">No bookmarks yet. Add a purchase link below.</p>
+        {{ end }}
+      </details>
 
       <form method="post" action="/fragrances/{{ .Fragrance.ID }}/links" class="mt-2">
         <div class="row g-2">

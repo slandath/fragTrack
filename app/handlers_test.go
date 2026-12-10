@@ -36,19 +36,29 @@ func TestHandlerFlow(t *testing.T) {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
 	}
 
-	// Buy view shows the bookmark label and link.
-	rec = call(http.MethodGet, "/buy")
+	// Detail page shows the bookmark label and link inside the
+	// collapsed bookmarks section.
+	rec = call(http.MethodGet, "/fragrance/f1")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Amazon") {
-		t.Fatalf("buy: %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("detail links: %d %s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "https://example.com/a") {
-		t.Fatalf("buy missing bookmark URL: %s", rec.Body.String())
+	body := rec.Body.String()
+	for _, want := range []string{"<details", "Bookmarks (1)", "https://example.com/a"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("detail page must contain %q", want)
+		}
 	}
 
 	// Detail page shows the bookmark with a remove action.
 	rec = call(http.MethodGet, "/fragrance/f1")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Amazon") {
 		t.Fatalf("detail: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Removed buy mode answers 404.
+	rec = call(http.MethodGet, "/buy")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("buy: got %d, want 404", rec.Code)
 	}
 }
 
@@ -341,15 +351,18 @@ func TestCreateFragranceWithReferenceInfo(t *testing.T) {
 
 	rec = postForm(t, h, http.MethodGet, "/", nil)
 	body := rec.Body.String()
-	for _, want := range []string{"10ML info", "2015", "Aromatic fougere", "bergamot, ambroxan", "View on 10ML"} {
-		if rec.Code != http.StatusOK || !strings.Contains(body, want) {
-			t.Fatalf("list must show panel %q: %d %s", want, rec.Code, body)
+	for _, gone := range []string{"10ML info", "Aromatic fougere", "View on 10ML"} {
+		if rec.Code != http.StatusOK || strings.Contains(body, gone) {
+			t.Fatalf("list must not show reference panel %q: %d", gone, rec.Code)
 		}
 	}
 
 	rec = postForm(t, h, http.MethodGet, "/fragrance/"+got.ID, nil)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "The hugely popular fresh-peppery") {
-		t.Fatalf("detail must show panel: %d %s", rec.Code, rec.Body.String())
+	body = rec.Body.String()
+	for _, want := range []string{"10ML info", "2015", "Aromatic fougere", "bergamot, ambroxan", "View on 10ML", "The hugely popular fresh-peppery"} {
+		if rec.Code != http.StatusOK || !strings.Contains(body, want) {
+			t.Fatalf("detail must show panel %q: %d", want, rec.Code)
+		}
 	}
 }
 
@@ -478,7 +491,7 @@ func TestAddPageSplit(t *testing.T) {
 		`name="gender"`, `name="family"`, `name="key_notes"`,
 		`name="character"`, `name="info_url"`,
 		`action="/fragrances"`,
-		`href="/buy"`, `href="/"`, `href="/add"`,
+		`href="/?owned=true"`, `href="/"`, `href="/add"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("add page must contain %q", want)
@@ -520,7 +533,7 @@ func TestHandlerAuthGate(t *testing.T) {
 	s := newTestStore(t)
 	srv := newServer(s, mustTemplates())
 	handler := requireSecret("s3cret", srv.routes())
-	req := httptest.NewRequest(http.MethodGet, "/buy", nil)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {

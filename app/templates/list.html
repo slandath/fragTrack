@@ -13,7 +13,7 @@
   <body>
     <div class="container py-3">
       <nav class="mb-3">
-        <a href="/buy">Buy mode</a> · <a href="/">Wish list</a> · <a href="/add">Add</a>
+        <a href="/">Wish list</a> · <a href="/?owned=true">Owned</a> · <a href="/add">Add</a>
       </nav>
 
       <h1 class="h4">Wish list</h1>
@@ -25,8 +25,6 @@
             <th>Brand</th>
             <th>Name</th>
             <th>Size</th>
-            <th>Status</th>
-            <th>Info</th>
             <th></th>
             <th></th>
           </tr>
@@ -37,9 +35,7 @@
             <td>{{ .Brand }}</td>
             <td>{{ .Name }}</td>
             <td>{{ .SizeMl }} ml</td>
-            <td>{{ if .Owned }}Owned{{ else }}Not owned{{ end }}</td>
-            <td>{{ template "refinfo" . }}</td>
-            <td><a href="/fragrance/{{ .ID }}">Edit</a></td>
+            <td><a href="/fragrance/{{ .ID }}">Details</a></td>
             <td>
               <form
                 method="post"
