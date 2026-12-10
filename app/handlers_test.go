@@ -589,11 +589,11 @@ func TestDarkLuxeTheme(t *testing.T) {
 			t.Fatalf("%s: missing dark color mode", name)
 		}
 		for _, want := range []string{
-			"--bs-primary: #c9a227",
+			"--bs-primary: #a07d2c",
 			// Buttons and links read their own literals, not the
 			// global key — these must be overridden explicitly.
-			"--bs-btn-bg: #c9a227",
-			"--bs-link-color-rgb: 212, 175, 55",
+			"--bs-btn-bg: #a07d2c",
+			"--bs-link-color-rgb: 184, 146, 63",
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s: missing gold palette %q", name, want)
