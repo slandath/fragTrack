@@ -24,7 +24,7 @@
     "@fastify/static": "^10.1.2",
     "@trpc/client": "11.18.0",
     "@trpc/server": "11.18.0",
-    "better-auth": "^1.6.25",
+    "better-auth": "^1.7.7",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "effect": "^3.22.5",
