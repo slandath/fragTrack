@@ -32,4 +32,4 @@ Links are label + URL, both freeform, several per fragrance. Duplicates are reje
 
 ## Deploy (Railway)
 
-Build from `app/Dockerfile` (repo root also holds the legacy Node app, so set the service Dockerfile path explicitly). Mount the volume at the data dir, export `APP_SECRET`. PR Environments give per-PR previews — check health + one add/delete round-trip before merging.
+Build from `app/Dockerfile` (set the service Dockerfile path explicitly — the build context is the repo root). Mount the volume at the data dir, export `APP_SECRET`. PR Environments give per-PR previews — check health + one add/delete round-trip before merging.

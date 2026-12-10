@@ -21,7 +21,7 @@ One Go process (`app/`, flat `package main`): stdlib `net/http` + `html/template
 ## Landmines
 
 - Every route except `GET /healthz` needs the shared secret (`APP_SECRET`); URL `?key=` sets a cookie on first visit.
-- `server/`, `client/`, Node configs are dead legacy tracked in #78 — do not build on, import from, or "fix" them.
+- The retired Node stack (`server/`, `client/`, Node configs) was removed from the repo (see #78) — history lives in git and specs 01–08.
 - The Railway `BUILDING` state can stick after a failed buildkit push; check build logs before retriggering deploys.
 
 ## Agent Routing
