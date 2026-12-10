@@ -12,9 +12,10 @@ The app ships stock Bootstrap light styling. The owner wants a deliberate identi
 
 Single source of truth: `templates/theme.html`, a `<style>` block loaded after the CDN stylesheet. The CDN build bakes several derivations at compile time, so overriding `--bs-primary` alone is not enough — the block sets the full set:
 
-- `--bs-primary: #c9a227`, `--bs-primary-rgb: 201, 162, 39` (gold; buttons, badges, focus rings key off these)
-- `.btn-primary` text: `--bs-btn-color: #141414`, `--bs-btn-hover-color: #141414` (the compiled white-on-blue default is unreadable on gold)
-- `--bs-link-color: #d4af37`, `--bs-link-hover-color: #e3c565`
+- `--bs-primary: #c9a227`, `--bs-primary-rgb: 201, 162, 39` (gold; badges, focus rings, and anything reading the global key off these)
+- `.btn-primary` full set: bg/border `#c9a227`, hover `#d4af37`, active `#e3c565`, text `#141414`, focus shadow `201, 162, 39`, disabled `#8a7226`. The compiled `.btn-primary` hardcodes its own `--bs-btn-*` literals, so the global key never reaches buttons — caught by screenshot 2026-12-10.
+- `.btn-outline-primary` full set in gold with dark hover/active text, same reason.
+- Links resolve through `--bs-link-color-rgb` / `--bs-link-hover-color-rgb` (`212, 175, 55` / `227, 197, 101`), not just `--bs-link-color` — both pairs are set.
 - `--bs-body-bg: #101214` (near-black, darker than Bootstrap's default dark surface)
 - `--bs-primary-bg-subtle: #2a2410`, `--bs-primary-text-emphasis: #e8cf7a` (alert/badge tint variants)
 
