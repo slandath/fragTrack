@@ -1,16 +1,45 @@
-<!--VITE PLUS START-->
+<!--GO STACK START-->
 
-# Using Vite+, the Unified Toolchain for the Web
+# fragTrack — Go single-user buy list
 
-This project is using Vite+, a unified toolchain built on top of Vite, Rolldown, Vitest, tsdown, Oxlint, Oxfmt, and Vite Task. Vite+ wraps runtime management, package management, and frontend tooling in a single global CLI called `vp`. Vite+ is distinct from Vite, and it invokes Vite through `vp dev` and `vp build`. Run `vp help` to print a list of commands and `vp <command> --help` for information about a specific command.
+One Go process (`app/`, flat `package main`): stdlib `net/http` + `html/template`, SQLite file on a Railway Volume. No ORM, no migration framework, no frontend build step.
 
-Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.dev/guide/.
+## Commands
 
-## Review Checklist
+- `cd app && go build ./... && go vet ./... && gofmt -l . && go test ./...`
+- CI runs the same four jobs on every PR (`.github/workflows/go.yml`); all green before merge.
+- Go docs are authoritative: https://pkg.go.dev/std and https://go.dev/doc/effective_go.
 
-- [ ] Run `vp install` after pulling remote changes and before getting started.
-- [ ] Run `vp check` and `vp test` to format, lint, type check and test changes.
-- [ ] Check if there are `vite.config.ts` tasks or `package.json` scripts necessary for validation, run via `vp run <script>`.
-- [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
+## Conventions
 
-<!--VITE PLUS END-->
+- All persistence goes through the `Store` interface behind hand-written SQL (`database/sql`, cgo-free driver). GORM and migration frameworks are excluded by decision, not oversight.
+- Schema evolves additively only: idempotent `CREATE TABLE IF NOT EXISTS` + guarded `ALTER TABLE`, keyed to `meta(version)`. Anything non-additive ships as a named one-off file, never a startup rewrite.
+- Money is integer minor units, never floats. Link validation (http/https, host required, no credentials, exact-URL dedupe) is enforced server-side; forms mirror it for UX only.
+- Frontend is server-rendered templates + Bootstrap CDN. No JS bundle; the only async interaction is the compare-run event stream.
+- `app/Dockerfile` builds from the repo root; mount the volume at the data dir and point `DATA_PATH` at the file inside it. The volume is persistence, not backup — only checkpointed copies (`PRAGMA wal_checkpoint` first) are trustworthy.
+
+## Landmines
+
+- Every route except `GET /healthz` needs the shared secret (`APP_SECRET`); URL `?key=` sets a cookie on first visit.
+- `server/`, `client/`, Node configs are dead legacy tracked in #78 — do not build on, import from, or "fix" them.
+- The Railway `BUILDING` state can stick after a failed buildkit push; check build logs before retriggering deploys.
+
+## Agent Routing
+
+- Coordinator plans, workers execute cheap: fan bulk/subagent work to the cheapest worker model at low effort, keep coordination on the stronger default model.
+- Escalate only on complexity: multi-file, ambiguous spec, or failing tests go up one tier, then to the frontier model for architecture/hard debug.
+- Never use the frontier model for renames, single-file edits, or triage.
+
+## Specs
+
+- Specs live in `docs/specs/<n>-<feature>.md`. `docs/specs/active.md` names the governing spec and is source of truth for scope and acceptance.
+- Read `docs/specs/active.md` first. Implement exactly what it points to; on conflict, the active spec wins over chat and prior code.
+- Scope changes require a spec edit plus user approval. No build starts without an active spec.
+
+## Go MCP (official)
+
+- Use the official gopls MCP server (gopls ≥ v0.20, experimental): `claude mcp add gopls -- gopls mcp`.
+- Model instructions: `gopls mcp -instructions`. Docs: https://tip.golang.org/gopls/features/mcp.
+- Prefer official gopls over community MCP wrappers; they shell out to the same engine with a larger trust surface.
+
+<!--GO STACK END-->
