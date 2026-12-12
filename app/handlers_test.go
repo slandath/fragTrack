@@ -609,6 +609,78 @@ func TestNavbar(t *testing.T) {
 	}
 }
 
+// TestIconButtons pins the icon-button contract: action buttons show a
+// Bootstrap icon instead of text, each with an accessible name and a
+// native tooltip. Decorative glyphs are hidden from assistive tech.
+func TestIconButtons(t *testing.T) {
+	s := newTestStore(t)
+	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
+	links := []BookmarkLink{{ID: "l1", Label: "Amazon", URL: "https://example.com/a"}}
+	if err := s.CreateFragrance(f, links); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	srv := newServer(s, mustTemplates())
+	handler := requireSecret("s3cret", srv.routes())
+	call := func(method, target string) string {
+		req := httptest.NewRequest(method, target+"?key=s3cret", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: got %d, want 200", target, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	pages := map[string]string{
+		"wish list": call(http.MethodGet, "/"),
+		"detail":    call(http.MethodGet, "/fragrance/f1"),
+		"add":       call(http.MethodGet, "/add"),
+	}
+	for _, want := range []string{
+		"bootstrap-icons",
+		"navbar navbar-expand bg-body-tertiary",
+		`aria-label="Primary"`,
+		`<i class="bi bi-info-circle" aria-hidden="true"></i>`,
+		`<i class="bi bi-trash" aria-hidden="true"></i>`,
+		`<i class="bi bi-check-lg" aria-hidden="true"></i>`,
+		`<i class="bi bi-plus-lg" aria-hidden="true"></i>`,
+		`aria-label="View details for Creed Aventus"`,
+		`aria-label="Delete Creed Aventus"`,
+		`aria-label="Save changes"`,
+		`aria-label="Add link"`,
+		`aria-label="Remove bookmark: Amazon"`,
+		`aria-label="Add fragrance"`,
+		`title="Details"`,
+		`title="Delete"`,
+		`title="Save"`,
+		`title="Add link"`,
+		`title="Remove"`,
+		`title="Add"`,
+	} {
+		found := false
+		for name, body := range pages {
+			if strings.Contains(body, want) {
+				found = true
+				_ = name
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("no page contains %q", want)
+		}
+	}
+	for _, gone := range []string{
+		">Details</a>", ">Delete</button>", ">Save</button>",
+		">Add link</button>", ">Remove</button>", ">Add</button>",
+	} {
+		for name, body := range pages {
+			if strings.Contains(body, gone) {
+				t.Fatalf("%s must not contain text button %q", name, gone)
+			}
+		}
+	}
+}
+
 // TestDarkLuxeTheme pins the spec 11 theme contract: every page renders
 // the dark color mode with the shared gold palette, and no template
 // hardcodes hex colors outside the theme block.
