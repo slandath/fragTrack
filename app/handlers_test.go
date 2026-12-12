@@ -53,7 +53,7 @@ func TestHandlerFlow(t *testing.T) {
 		t.Fatalf("detail links: %d %s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"<details", "Bookmarks (1)", "https://example.com/a"} {
+	for _, want := range []string{"<details", "Bookmarks (1)", "https://example.com/a", `<summary class="accordion-header">`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("detail page must contain %q", want)
 		}
