@@ -306,3 +306,46 @@ func TestStoreVersionGuard(t *testing.T) {
 		t.Fatal("expected version guard refusal, got nil error")
 	}
 }
+
+// TestUpdateLink rewrites one bookmark's label and URL. An exact-URL
+// duplicate elsewhere on the same fragrance is rejected, and an
+// unknown link reports ErrLinkNotFound.
+func TestUpdateLink(t *testing.T) {
+	s := newTestStore(t)
+	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
+	if err := s.CreateFragrance(f, []BookmarkLink{
+		{ID: "l1", Label: "Amazon", URL: "https://example.com/a"},
+		{ID: "l2", Label: "Brand store", URL: "https://example.com/b"},
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := s.UpdateLink(BookmarkLink{ID: "l1", FragranceID: "f1", Label: "Renamed", URL: "https://example.com/c"}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	links, _ := s.LinksForFragrance("f1")
+	var got *BookmarkLink
+	for i := range links {
+		if links[i].ID == "l1" {
+			got = &links[i]
+		}
+	}
+	if got == nil || got.Label != "Renamed" || got.URL != "https://example.com/c" {
+		t.Fatalf("update must rewrite: %+v", links)
+	}
+	// Exact-URL duplicate of the other link is rejected.
+	if err := s.UpdateLink(BookmarkLink{ID: "l1", FragranceID: "f1", Label: "X", URL: "https://example.com/b"}); !errors.Is(err, ErrDuplicateURL) {
+		t.Fatalf("duplicate url: got %v, want ErrDuplicateURL", err)
+	}
+	// Same URL on itself is fine (rename only).
+	if err := s.UpdateLink(BookmarkLink{ID: "l1", FragranceID: "f1", Label: "Renamed again", URL: "https://example.com/c"}); err != nil {
+		t.Fatalf("rename with same url: %v", err)
+	}
+	// Unknown link reports not found.
+	if err := s.UpdateLink(BookmarkLink{ID: "nope", FragranceID: "f1", Label: "X", URL: "https://example.com/z"}); !errors.Is(err, ErrLinkNotFound) {
+		t.Fatalf("unknown link: got %v, want ErrLinkNotFound", err)
+	}
+	// Right link, wrong fragrance reports not found.
+	if err := s.UpdateLink(BookmarkLink{ID: "l1", FragranceID: "other", Label: "X", URL: "https://example.com/z"}); !errors.Is(err, ErrLinkNotFound) {
+		t.Fatalf("wrong fragrance: got %v, want ErrLinkNotFound", err)
+	}
+}

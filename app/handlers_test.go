@@ -593,7 +593,8 @@ func TestNavbar(t *testing.T) {
 	for name, body := range pages {
 		for _, want := range []string{
 			`<nav class="navbar navbar-expand`,
-			`<a class="navbar-brand" href="/">fragTrack</a>`,
+			`<a class="navbar-brand d-flex align-items-center" href="/" aria-label="fragTrack home">`,
+			`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"`,
 			`href="/?owned=true">Owned</a>`,
 		} {
 			if !strings.Contains(body, want) {
@@ -644,6 +645,8 @@ func TestIconButtons(t *testing.T) {
 		`<i class="bi bi-trash" aria-hidden="true"></i>`,
 		`<i class="bi bi-check-lg" aria-hidden="true"></i>`,
 		`<i class="bi bi-plus-lg" aria-hidden="true"></i>`,
+		`<i class="bi bi-pencil" aria-hidden="true"></i>`,
+		`aria-label="Edit bookmark: Amazon"`,
 		`aria-label="View details for Creed Aventus"`,
 		`aria-label="Delete Creed Aventus"`,
 		`aria-label="Save changes"`,
@@ -768,5 +771,67 @@ func TestOwnedBadge(t *testing.T) {
 	}
 	if body := call("plain1"); strings.Contains(body, `<span class="badge badge-owned`) {
 		t.Fatalf("not-owned detail must not show the Owned badge")
+	}
+}
+
+// TestEditLinkPageAndUpdate covers the bookmark edit flow: the edit page
+// prefills label and URL, a valid save redirects to the detail page and
+// persists, an exact-URL duplicate is a 409, and unknown links 404.
+func TestEditLinkPageAndUpdate(t *testing.T) {
+	s := newTestStore(t)
+	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
+	if err := s.CreateFragrance(f, []BookmarkLink{
+		{ID: "l1", Label: "Amazon", URL: "https://example.com/a"},
+		{ID: "l2", Label: "Brand store", URL: "https://example.com/b"},
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	srv := newServer(s, mustTemplates())
+	h := requireSecret("s3cret", srv.routes())
+
+	rec := postForm(t, h, http.MethodGet, "/fragrances/f1/links/l1/edit", nil)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("edit page: got %d, want 200", rec.Code)
+	}
+	for _, want := range []string{`value="Amazon"`, `value="https://example.com/a"`, `aria-label="Save bookmark"`, `bi-check-lg`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("edit page must contain %q", want)
+		}
+	}
+
+	rec = postForm(t, h, http.MethodPost, "/fragrances/f1/links/l1", url.Values{
+		"label": {"Renamed"}, "url": {"https://example.com/c"},
+	})
+	if rec.Code != http.StatusSeeOther || rec.Result().Header.Get("Location") != "/fragrance/f1" {
+		t.Fatalf("update: got %d location %q", rec.Code, rec.Result().Header.Get("Location"))
+	}
+	links, _ := s.LinksForFragrance("f1")
+	var got *BookmarkLink
+	for i := range links {
+		if links[i].ID == "l1" {
+			got = &links[i]
+		}
+	}
+	if got == nil || got.Label != "Renamed" || got.URL != "https://example.com/c" {
+		t.Fatalf("update must persist: %+v", links)
+	}
+
+	rec = postForm(t, h, http.MethodPost, "/fragrances/f1/links/l1", url.Values{
+		"label": {"X"}, "url": {"https://example.com/b"},
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate url: got %d, want 409", rec.Code)
+	}
+
+	rec = postForm(t, h, http.MethodGet, "/fragrances/f1/links/nope/edit", nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing link page: got %d, want 404", rec.Code)
+	}
+	rec = postForm(t, h, http.MethodPost, "/fragrances/f1/links/nope", url.Values{
+		"label": {"X"}, "url": {"https://example.com/z"},
+	})
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing link update: got %d, want 404", rec.Code)
 	}
 }

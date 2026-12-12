@@ -28,6 +28,8 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /fragrances/{id}/edit", s.editFragrance)
 	mux.HandleFunc("POST /fragrances/{id}/delete", s.deleteFragrance)
 	mux.HandleFunc("POST /fragrances/{id}/links", s.addLink)
+	mux.HandleFunc("GET /fragrances/{id}/links/{linkID}/edit", s.editLinkPage)
+	mux.HandleFunc("POST /fragrances/{id}/links/{linkID}", s.updateLink)
 	mux.HandleFunc("POST /fragrances/{id}/links/{linkID}/delete", s.deleteLink)
 	return mux
 }
@@ -257,6 +259,68 @@ func (s *server) addLink(w http.ResponseWriter, r *http.Request) {
 
 // deleteLink removes one bookmark. Removing the last link is fine; the
 // fragrance remains with no links.
+type linkEditData struct {
+	Fragrance Fragrance
+	Link      BookmarkLink
+}
+
+// editLinkPage renders the bookmark edit form for one link.
+func (s *server) editLinkPage(w http.ResponseWriter, r *http.Request) {
+	f, err := s.store.GetFragrance(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "get fragrance", http.StatusInternalServerError)
+		return
+	}
+	if f == nil {
+		http.NotFound(w, r)
+		return
+	}
+	links, err := s.store.LinksForFragrance(f.ID)
+	if err != nil {
+		http.Error(w, "list links", http.StatusInternalServerError)
+		return
+	}
+	for _, l := range links {
+		if l.ID == r.PathValue("linkID") {
+			s.render(w, "linkedit", linkEditData{Fragrance: *f, Link: l})
+			return
+		}
+	}
+	http.NotFound(w, r)
+}
+
+// updateLink rewrites one bookmark's label and URL. An exact-URL
+// duplicate elsewhere on the same fragrance is a 409, not a silent
+// replacement; an unknown link is a 404.
+func (s *server) updateLink(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	label := strings.TrimSpace(r.FormValue("label"))
+	rawURL := r.FormValue("url")
+	if label == "" || strings.TrimSpace(rawURL) == "" {
+		http.Error(w, "label and url are required", http.StatusBadRequest)
+		return
+	}
+	clean, ok := validateLinkURL(rawURL)
+	if !ok {
+		http.Error(w, "url: must be a valid http(s) URL", http.StatusBadRequest)
+		return
+	}
+	link := BookmarkLink{ID: r.PathValue("linkID"), FragranceID: id, Label: label, URL: clean}
+	if err := s.store.UpdateLink(link); err != nil {
+		if errors.Is(err, ErrDuplicateURL) {
+			http.Error(w, "url already saved for this fragrance", http.StatusConflict)
+			return
+		}
+		if errors.Is(err, ErrLinkNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, "update link", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/fragrance/"+id, http.StatusSeeOther)
+}
+
 func (s *server) deleteLink(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.DeleteLink(r.PathValue("linkID")); err != nil {
 		http.Error(w, "delete link", http.StatusInternalServerError)
