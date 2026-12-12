@@ -71,14 +71,13 @@
       </form>
 
       <details class="collapse-card mt-4">
-        <summary>Bookmarks ({{ len .Links }})</summary>
+        <summary class="accordion-header">Bookmarks ({{ len .Links }})</summary>
         {{ range .Links }}
         <div class="row g-2 mb-1 align-items-center">
           <div class="col-md-8 py-1 text-break">
-            <a href="{{ .URL }}" target="_blank" rel="noopener">{{ .Label }}</a>
-            <div class="small text-muted text-break">{{ .URL }}</div>
+            <a href="{{ .URL }}" target="_blank" rel="noopener" title="{{ .URL }}">{{ .Label }}</a>
           </div>
-          <div class="col-md-4 d-flex gap-1 justify-content-end">
+          <div class="col-md-4 d-flex gap-2 justify-content-end">
             <a
               class="btn btn-sm btn-outline-primary"
               href="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/edit"
