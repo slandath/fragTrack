@@ -10,6 +10,47 @@
     --bs-body-bg: #101214;
     --bs-primary-bg-subtle: #241e10;
     --bs-primary-text-emphasis: #ddc084;
+    --frag-oxblood: #7a2e35;
+    --frag-oxblood-rgb: 122, 46, 53;
+    --frag-oxblood-contrast: #f3e4e6;
+  }
+  /* Owned marker: oxblood is reserved for settled/kept state. Red stays
+     strictly destructive. */
+  .badge-owned {
+    color: #f3e4e6;
+    background-color: #7a2e35;
+    border: 1px solid #96505a;
+  }
+  /* Accordion look without Bootstrap JS: native <details> plus a pure-CSS
+     chevron. The real accordion component needs the collapse plugin,
+     which spec 09 forbids. */
+  details.collapse-card {
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    padding: 0.75rem 1rem;
+  }
+  details.collapse-card > summary {
+    list-style: none;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  details.collapse-card > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.collapse-card > summary::before {
+    content: "";
+    display: inline-block;
+    width: 0.45em;
+    height: 0.45em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    margin-right: 0.6em;
+    vertical-align: 0.1em;
+    transition: transform 0.15s ease-in-out;
+  }
+  details.collapse-card[open] > summary::before {
+    transform: rotate(45deg);
   }
   .btn-primary {
     --bs-btn-color: #f4ede0;

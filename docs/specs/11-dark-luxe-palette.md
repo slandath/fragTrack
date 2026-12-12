@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft for owner approval (grilled 2026-12-10 before drafting). Palette-only: no component rework, no new routes, no data changes.
+Draft for owner approval (grilled 2026-12-10 before drafting). Palette plus two minimal theme-driven touches (Owned badge, accordion-style collapsibles): no new routes, no data changes.
 
 ## Context
 
@@ -18,6 +18,8 @@ Single source of truth: `templates/theme.html`, a `<style>` block loaded after t
 - Links resolve through `--bs-link-color-rgb` / `--bs-link-hover-color-rgb` (`184, 146, 63` / `201, 164, 92`), not just `--bs-link-color` — both pairs are set.
 - `--bs-body-bg: #101214` (near-black, darker than Bootstrap's default dark surface)
 - `--bs-primary-bg-subtle: #241e10`, `--bs-primary-text-emphasis: #ddc084` (alert/badge tint variants)
+- Oxblood secondary for settled/kept state: `--frag-oxblood: #7a2e35` (+ `-rgb`, `-contrast #f3e4e6`), consumed only by `.badge-owned` (oxblood fill, cream text). Red stays strictly destructive.
+- Accordion look without Bootstrap JS: `details.collapse-card` (bordered card, semibold summary, pure-CSS chevron rotating on `[open]`). The real accordion component needs the collapse plugin, which spec 09 forbids. Applied to the bookmarks section and the 10ML `refinfo` panel so both collapsibles match.
 
 Fixed dark theme: `<html data-bs-theme="dark">` on every page, so all components use their dark variants. No light theme, no toggle.
 
@@ -26,15 +28,15 @@ Fixed dark theme: `<html data-bs-theme="dark">` on every page, so all components
 - New `templates/theme.html` partial with the variable block above; included in `list`, `detail`, and `add` heads.
 - `data-bs-theme="dark"` on each page's `<html>` tag.
 - No template restructures, no new components, no route or Store changes.
-- Handler tests assert the theme contract: `data-bs-theme="dark"` present, `--bs-primary: #c9a227` present, no hardcoded hex colors outside the theme block.
+- Handler tests assert the theme contract: `data-bs-theme="dark"` present, bronze key plus the per-component literals (`--bs-btn-bg`, link `-rgb` pairs) present, oxblood badge CSS present, collapsible bookmarks present; no hardcoded hex colors outside the theme block. Owned badge renders on owned detail pages only.
 
 ## Out of scope
 
-- Component upgrades (list groups, badges, alerts, nav-pills) — follow-up spec.
+- Further component upgrades (list groups, alerts, nav-pills) — follow-up spec. The Owned badge is in scope as the oxblood carrier.
 - Dark-mode toggle, light theme, custom fonts, Bootstrap JS bundle, Sass build.
 
 ## Acceptance
 
 - [ ] `go build ./...`, `go vet ./...`, `gofmt -l .` clean, `go test ./...` green.
-- [ ] Manual pass on the preview: wish list, Owned view, detail page (open and collapsed bookmarks), and add page all render dark with gold primary actions; gold buttons show dark text; links gold with a lighter hover.
+- [ ] Manual pass on the preview: wish list, Owned view, detail page (open and collapsed bookmarks), and add page all render dark with bronze primary actions; buttons show cream text; links bronze with a lighter hover; owned detail pages show the oxblood Owned badge.
 - [ ] Owner visual sign-off before merge.

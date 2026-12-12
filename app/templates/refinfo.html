@@ -1,7 +1,7 @@
 {{ define "refinfo" }} {{ if or .Accords .TenMlID .Gender .Family .KeyNotes .Character .InfoURL (ne
 .Year 0) }}
-<details>
-  <summary class="small">10ML info</summary>
+<details class="collapse-card">
+  <summary>10ML info</summary>
   <dl class="small mt-1 mb-0">
     {{ if .TenMlID }}
     <dt class="mb-0">10ML ID</dt>
