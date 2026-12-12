@@ -644,6 +644,9 @@ func TestDarkLuxeTheme(t *testing.T) {
 			// global key — these must be overridden explicitly.
 			"--bs-btn-bg: #a07d2c",
 			"--bs-link-color-rgb: 184, 146, 63",
+			"--frag-oxblood: #7a2e35",
+			".badge-owned",
+			"details.collapse-card",
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s: missing gold palette %q", name, want)
@@ -653,5 +656,36 @@ func TestDarkLuxeTheme(t *testing.T) {
 		if hexOutsideStyle.MatchString(until) {
 			t.Fatalf("%s: hardcoded hex color outside theme block", name)
 		}
+	}
+}
+
+// TestOwnedBadge pins the oxblood contract: an owned fragrance shows the
+// Owned badge on its detail page; a not-owned one shows no badge.
+func TestOwnedBadge(t *testing.T) {
+	s := newTestStore(t)
+	owned := Fragrance{ID: "owned1", Brand: "Creed", Name: "Aventus", SizeMl: 100, Owned: true}
+	if err := s.CreateFragrance(owned, nil); err != nil {
+		t.Fatalf("create owned: %v", err)
+	}
+	plain := Fragrance{ID: "plain1", Brand: "Dior", Name: "Sauvage", SizeMl: 100}
+	if err := s.CreateFragrance(plain, nil); err != nil {
+		t.Fatalf("create plain: %v", err)
+	}
+	srv := newServer(s, mustTemplates())
+	handler := requireSecret("s3cret", srv.routes())
+	call := func(id string) string {
+		req := httptest.NewRequest(http.MethodGet, "/fragrance/"+id+"?key=s3cret", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /fragrance/%s: got %d, want 200", id, rec.Code)
+		}
+		return rec.Body.String()
+	}
+	if body := call("owned1"); !strings.Contains(body, `<span class="badge badge-owned align-middle">Owned</span>`) {
+		t.Fatalf("owned detail must show the Owned badge")
+	}
+	if body := call("plain1"); strings.Contains(body, `<span class="badge badge-owned`) {
+		t.Fatalf("not-owned detail must not show the Owned badge")
 	}
 }

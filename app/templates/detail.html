@@ -28,7 +28,9 @@
         </div>
       </nav>
 
-      <h1 class="h4">{{ .Fragrance.Brand }} {{ .Fragrance.Name }}</h1>
+      <h1 class="h4">
+        {{ .Fragrance.Brand }} {{ .Fragrance.Name }} {{ if .Fragrance.Owned }}<span class="badge badge-owned align-middle">Owned</span>{{ end }}
+      </h1>
       {{ template "refinfo" .Fragrance }}
 
       <form method="post" action="/fragrances/{{ .Fragrance.ID }}/edit">
@@ -61,7 +63,7 @@
         </div>
       </form>
 
-      <details class="mt-4">
+      <details class="collapse-card mt-4">
         <summary>Bookmarks ({{ len .Links }})</summary>
         {{ range .Links }}
         <div class="row g-2 mb-1 align-items-center">
