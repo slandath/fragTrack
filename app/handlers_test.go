@@ -550,6 +550,56 @@ func TestHandlerAuthGate(t *testing.T) {
 	}
 }
 
+// TestNavbar marks the active page in a shared Bootstrap navbar on
+// every page: brand plus Wish list / Owned / Add links, exactly one
+// active link matching the current page.
+func TestNavbar(t *testing.T) {
+	s := newTestStore(t)
+	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
+	if err := s.CreateFragrance(f, nil); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	srv := newServer(s, mustTemplates())
+	handler := requireSecret("s3cret", srv.routes())
+	call := func(method, target string) string {
+		req := httptest.NewRequest(method, target+"?key=s3cret", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: got %d, want 200", target, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	pages := map[string]string{
+		"wish list": call(http.MethodGet, "/"),
+		"detail":    call(http.MethodGet, "/fragrance/f1"),
+		"add":       call(http.MethodGet, "/add"),
+	}
+	active := map[string]string{
+		"wish list": `<a class="nav-link active" aria-current="page" href="/">Wish list</a>`,
+		"detail":    "",
+		"add":       `<a class="nav-link active" aria-current="page" href="/add">Add</a>`,
+	}
+	for name, body := range pages {
+		for _, want := range []string{
+			`<nav class="navbar navbar-expand`,
+			`<a class="navbar-brand" href="/">fragTrack</a>`,
+			`href="/?owned=true">Owned</a>`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("%s: missing navbar element %q", name, want)
+			}
+		}
+		if want := active[name]; want != "" && !strings.Contains(body, want) {
+			t.Fatalf("%s: missing active nav marker %q", name, want)
+		}
+		if name == "detail" && strings.Contains(body, "nav-link active") {
+			t.Fatalf("detail: no nav destination is active, found %q", "nav-link active")
+		}
+	}
+}
+
 // TestDarkLuxeTheme pins the spec 11 theme contract: every page renders
 // the dark color mode with the shared gold palette, and no template
 // hardcodes hex colors outside the theme block.
