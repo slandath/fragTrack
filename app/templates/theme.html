@@ -3,6 +3,7 @@
   rel="stylesheet"
   href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
 />
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <style>
   :root {
     --bs-primary: #a07d2c;
@@ -24,37 +25,6 @@
     color: #f3e4e6;
     background-color: #7a2e35;
     border: 1px solid #96505a;
-  }
-  /* Accordion look without Bootstrap JS: native <details> plus a pure-CSS
-     chevron. The real accordion component needs the collapse plugin,
-     which spec 09 forbids. */
-  details.collapse-card {
-    border: var(--bs-border-width) solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
-    padding: 0.75rem 1rem;
-  }
-  details.collapse-card > summary {
-    list-style: none;
-    cursor: pointer;
-    font-weight: 600;
-  }
-  details.collapse-card > summary::-webkit-details-marker {
-    display: none;
-  }
-  details.collapse-card > summary::before {
-    content: "";
-    display: inline-block;
-    width: 0.45em;
-    height: 0.45em;
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform: rotate(-45deg);
-    margin-right: 0.6em;
-    vertical-align: 0.1em;
-    transition: transform 0.15s ease-in-out;
-  }
-  details.collapse-card[open] > summary::before {
-    transform: rotate(45deg);
   }
   .btn-primary {
     --bs-btn-color: #f4ede0;

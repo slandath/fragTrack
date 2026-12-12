@@ -33,7 +33,6 @@
       <h1 class="h4">
         {{ .Fragrance.Brand }} {{ .Fragrance.Name }} {{ if .Fragrance.Owned }}<span class="badge badge-owned align-middle">Owned</span>{{ end }}
       </h1>
-      {{ template "refinfo" .Fragrance }}
 
       <form method="post" action="/fragrances/{{ .Fragrance.ID }}/edit">
         <div class="row g-2 align-items-end">
@@ -70,34 +69,56 @@
         </div>
       </form>
 
-      <details class="collapse-card mt-4">
-        <summary class="accordion-header">Bookmarks ({{ len .Links }})</summary>
-        {{ range .Links }}
-        <div class="row g-2 mb-1 align-items-center">
-          <div class="col-md-8 py-1 text-break">
-            <a href="{{ .URL }}" target="_blank" rel="noopener" title="{{ .URL }}">{{ .Label }}</a>
-          </div>
-          <div class="col-md-4 d-flex gap-2 justify-content-end">
-            <a
-              class="btn btn-sm btn-outline-primary"
-              href="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/edit"
-              aria-label="Edit bookmark: {{ .Label }}"
-              title="Edit"
-            ><i class="bi bi-pencil" aria-hidden="true"></i></a>
-            <form
-              method="post"
-              action="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/delete"
-              onsubmit="return confirm('Remove this bookmark?');"
-              class="d-inline"
+      <div class="accordion mt-4" id="fragranceAccordion">
+        <div class="accordion-item">
+          <h2 class="accordion-header">
+            <button
+              class="accordion-button"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#collapseBookmarks"
+              aria-expanded="true"
+              aria-controls="collapseBookmarks"
             >
-              <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Remove bookmark: {{ .Label }}" title="Remove"><i class="bi bi-trash" aria-hidden="true"></i></button>
-            </form>
+              Bookmarks ({{ len .Links }})
+            </button>
+          </h2>
+          <div
+            id="collapseBookmarks"
+            class="accordion-collapse collapse show"
+            data-bs-parent="#fragranceAccordion"
+          >
+            <div class="accordion-body">
+              {{ range .Links }}
+              <div class="row g-2 mb-1 align-items-center">
+                <div class="col-md-8 py-1 text-break">
+                  <a href="{{ .URL }}" target="_blank" rel="noopener" title="{{ .URL }}">{{ .Label }}</a>
+                </div>
+                <div class="col-md-4 d-flex gap-2 justify-content-end">
+                  <a
+                    class="btn btn-sm btn-outline-primary"
+                    href="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/edit"
+                    aria-label="Edit bookmark: {{ .Label }}"
+                    title="Edit"
+                  ><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                  <form
+                    method="post"
+                    action="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/delete"
+                    onsubmit="return confirm('Remove this bookmark?');"
+                    class="d-inline"
+                  >
+                    <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Remove bookmark: {{ .Label }}" title="Remove"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                  </form>
+                </div>
+              </div>
+              {{ else }}
+              <p class="text-muted mb-0">No bookmarks yet. Add a purchase link below.</p>
+              {{ end }}
+            </div>
           </div>
         </div>
-        {{ else }}
-        <p class="text-muted">No bookmarks yet. Add a purchase link below.</p>
-        {{ end }}
-      </details>
+        {{ template "refinfo" .Fragrance }}
+      </div>
 
       <form method="post" action="/fragrances/{{ .Fragrance.ID }}/links" class="mt-2">
         <div class="row g-2">

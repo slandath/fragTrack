@@ -287,10 +287,13 @@ Price rows use an `aria-live` region so streamed updates are
 announced. Cheapest-first order renders after the terminal
 `complete` event or as a re-render.
 
-CSS is Bootstrap CSS via CDN stylesheet link only: no JS bundle (the
-app has no Bootstrap-JS components), no Tailwind, no custom design
-system, no frontend build step. Used components are tables or list
-groups for price rows, badges for `ok/failed/blocked/never-checked`
+CSS is Bootstrap CSS via CDN stylesheet link. JavaScript is allowed
+exactly as the Bootstrap framework prescribes in its own
+documentation: the official bundle from the same CDN, driven through
+documented `data-*` attributes (currently the detail-page accordion).
+No Tailwind, no custom design system, no frontend build step, and no
+hand-written application JavaScript. Used components are tables or
+list groups for price rows, badges for `ok/failed/blocked/never-checked`
 statuses, spinners
 and placeholders for pending rows, alerts for blocked retailers, and
 standard form controls.
