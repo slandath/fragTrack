@@ -31,10 +31,19 @@ func TestHandlerFlow(t *testing.T) {
 		return rec
 	}
 
-	// List renders the seeded fragrance.
+	// List renders the seeded fragrance as a list group, not a table.
 	rec := call(http.MethodGet, "/")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Aventus") {
-		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
+	listBody := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(listBody, "Aventus") {
+		t.Fatalf("list: %d %s", rec.Code, listBody)
+	}
+	for _, want := range []string{`class="list-group`, "list-group-item"} {
+		if !strings.Contains(listBody, want) {
+			t.Fatalf("wish list must render a Bootstrap list group, missing %q", want)
+		}
+	}
+	if strings.Contains(listBody, "<table") {
+		t.Fatalf("wish list must not render a table")
 	}
 
 	// Detail page shows the bookmark label and link inside the
