@@ -33,11 +33,18 @@ func requireSecret(secret string, next http.Handler) http.Handler {
 			return
 		}
 		if r.URL.Query().Get("key") != "" {
+			// Railway terminates TLS at its proxy, so r.TLS is nil in
+			// production: trust X-Forwarded-Proto there. Plain-HTTP
+			// local runs stay non-Secure so ?key= keeps working.
+			secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 			http.SetCookie(w, &http.Cookie{
-				Name:   cookieName,
-				Value:  given,
-				Path:   "/",
-				MaxAge: 60 * 60 * 24 * 365,
+				Name:     cookieName,
+				Value:    given,
+				Path:     "/",
+				MaxAge:   60 * 60 * 24 * 365,
+				HttpOnly: true,
+				Secure:   secure,
+				SameSite: http.SameSiteLaxMode,
 			})
 		}
 		next.ServeHTTP(w, r)
