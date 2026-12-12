@@ -53,7 +53,9 @@ func TestHandlerFlow(t *testing.T) {
 		t.Fatalf("detail links: %d %s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"<details", "Bookmarks (1)", "https://example.com/a", `<summary class="accordion-header">`} {
+	for _, want := range []string{
+		`id="fragranceAccordion"`, `data-bs-toggle="collapse"`, "Bookmarks (1)", "https://example.com/a",
+	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("detail page must contain %q", want)
 		}
@@ -730,7 +732,7 @@ func TestDarkLuxeTheme(t *testing.T) {
 			"--bs-link-color-rgb: 184, 146, 63",
 			"--frag-oxblood: #7a2e35",
 			".badge-owned",
-			"details.collapse-card",
+			"bootstrap.bundle.min.js",
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s: missing gold palette %q", name, want)

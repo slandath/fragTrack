@@ -1,33 +1,48 @@
 {{ define "refinfo" }} {{ if or .Accords .TenMlID .Gender .Family .KeyNotes .Character .InfoURL (ne
 .Year 0) }}
-<details class="collapse-card">
-  <summary>10ML info</summary>
-  <dl class="small mt-1 mb-0">
-    {{ if .TenMlID }}
-    <dt class="mb-0">10ML ID</dt>
-    <dd>{{ .TenMlID }}</dd>
-    {{ end }} {{ if ne .Year 0 }}
-    <dt class="mb-0">Year</dt>
-    <dd>{{ .Year }}</dd>
-    {{ end }} {{ if .Gender }}
-    <dt class="mb-0">Gender</dt>
-    <dd>{{ .Gender }}</dd>
-    {{ end }} {{ if .Family }}
-    <dt class="mb-0">Family</dt>
-    <dd>{{ .Family }}</dd>
-    {{ end }} {{ if .Accords }}
-    <dt class="mb-0">Accords</dt>
-    <dd>{{ .Accords }}</dd>
-    {{ end }} {{ if .KeyNotes }}
-    <dt class="mb-0">Key notes</dt>
-    <dd>{{ .KeyNotes }}</dd>
-    {{ end }} {{ if .Character }}
-    <dt class="mb-0">Character</dt>
-    <dd>{{ .Character }}</dd>
-    {{ end }} {{ if .InfoURL }}
-    <dt class="mb-0">Source</dt>
-    <dd><a href="{{ .InfoURL }}" target="_blank" rel="noopener">View on 10ML</a></dd>
-    {{ end }}
-  </dl>
-</details>
+<div class="accordion-item">
+  <h2 class="accordion-header">
+    <button
+      class="accordion-button collapsed"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#collapseRefinfo"
+      aria-expanded="false"
+      aria-controls="collapseRefinfo"
+    >
+      10ML info
+    </button>
+  </h2>
+  <div id="collapseRefinfo" class="accordion-collapse collapse" data-bs-parent="#fragranceAccordion">
+    <div class="accordion-body">
+      <dl class="small mb-0">
+        {{ if .TenMlID }}
+        <dt class="mb-0">10ML ID</dt>
+        <dd>{{ .TenMlID }}</dd>
+        {{ end }} {{ if ne .Year 0 }}
+        <dt class="mb-0">Year</dt>
+        <dd>{{ .Year }}</dd>
+        {{ end }} {{ if .Gender }}
+        <dt class="mb-0">Gender</dt>
+        <dd>{{ .Gender }}</dd>
+        {{ end }} {{ if .Family }}
+        <dt class="mb-0">Family</dt>
+        <dd>{{ .Family }}</dd>
+        {{ end }} {{ if .Accords }}
+        <dt class="mb-0">Accords</dt>
+        <dd>{{ .Accords }}</dd>
+        {{ end }} {{ if .KeyNotes }}
+        <dt class="mb-0">Key notes</dt>
+        <dd>{{ .KeyNotes }}</dd>
+        {{ end }} {{ if .Character }}
+        <dt class="mb-0">Character</dt>
+        <dd>{{ .Character }}</dd>
+        {{ end }} {{ if .InfoURL }}
+        <dt class="mb-0">Source</dt>
+        <dd><a href="{{ .InfoURL }}" target="_blank" rel="noopener">View on 10ML</a></dd>
+        {{ end }}
+      </dl>
+    </div>
+  </div>
+</div>
 {{ end }} {{ end }}
