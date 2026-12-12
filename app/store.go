@@ -22,6 +22,7 @@ type Store interface {
 	UpdateFragrance(f Fragrance) error
 	DeleteFragrance(id string) error
 	AddLink(fragranceID string, link BookmarkLink) error
+	UpdateLink(link BookmarkLink) error
 	DeleteLink(linkID string) error
 	LinksForFragrance(fragranceID string) ([]BookmarkLink, error)
 	Backup(dir string) (string, error)
@@ -31,6 +32,10 @@ type Store interface {
 // ErrDuplicateURL reports an exact-URL bookmark that already exists for
 // the fragrance. Handlers map it to 409 Conflict.
 var ErrDuplicateURL = errors.New("url already saved for this fragrance")
+
+// ErrLinkNotFound reports an update or delete that matched no bookmark.
+// Handlers map it to 404 Not Found.
+var ErrLinkNotFound = errors.New("bookmark not found")
 
 type sqliteStore struct {
 	db   *sql.DB
@@ -335,6 +340,37 @@ func (s *sqliteStore) AddLink(fragranceID string, link BookmarkLink) error {
 		_, err := tx.Exec(`INSERT INTO retailer_links(id, fragrance_id, label, url)
 			VALUES(?, ?, ?, ?)`, link.ID, fragranceID, link.Label, link.URL)
 		return err
+	})
+}
+
+// UpdateLink rewrites one bookmark's label and URL. An exact-URL
+// duplicate elsewhere on the same fragrance is rejected with
+// ErrDuplicateURL; a bookmark that does not exist reports
+// ErrLinkNotFound.
+func (s *sqliteStore) UpdateLink(l BookmarkLink) error {
+	return s.tx(func(tx *sql.Tx) error {
+		var count int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM retailer_links
+			WHERE fragrance_id = ? AND url = ? AND id <> ?`,
+			l.FragranceID, l.URL, l.ID).Scan(&count); err != nil {
+			return err
+		}
+		if count > 0 {
+			return ErrDuplicateURL
+		}
+		res, err := tx.Exec(`UPDATE retailer_links SET label = ?, url = ?
+			WHERE id = ? AND fragrance_id = ?`, l.Label, l.URL, l.ID, l.FragranceID)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrLinkNotFound
+		}
+		return nil
 	})
 }
 
