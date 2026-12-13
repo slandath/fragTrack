@@ -18,15 +18,18 @@
           <a class="navbar-brand d-flex align-items-center" href="/" aria-label="fragTrack home">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="6" y="1" width="4" height="2.4" rx="0.5"/><path d="M7.1 3.4V5M8.9 3.4V5"/><path d="M7.1 5 4.7 6.8M8.9 5l2.4 1.8"/><rect x="4.7" y="6.8" width="6.6" height="7.2" rx="1.4"/><path d="M6.2 9v3"/></svg>
           </a>
-          <ul class="navbar-nav">
+          <ul class="navbar-nav nav-underline">
             <li class="nav-item">
               <a class="nav-link active" aria-current="page" href="/add">Add</a>
             </li>
             <li class="nav-item">
-              <a class="nav-link" href="/?owned=true">Owned</a>
+              <a class="nav-link" href="/">Home</a>
             </li>
             <li class="nav-item">
-              <a class="nav-link" href="/">Wish list</a>
+              <a class="nav-link" href="/wish-list?owned=true">Owned</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="/wish-list">Wish list</a>
             </li>
           </ul>
         </div>
@@ -34,27 +37,27 @@
 
       <h1 class="h4">Add a fragrance</h1>
       <form method="post" action="/fragrances" data-bookmark-form>
-        <div class="row g-2 mb-1">
-          <div class="col-md-12 position-relative">
-            <input
-              class="form-control"
-              id="fragrance-search"
-              placeholder="Search 10ML for a fragrance… (optional)"
-              autocomplete="off"
-            />
-            <div
-              id="fragrance-results"
-              class="list-group position-absolute w-100"
-              style="z-index: 10"
-            ></div>
-          </div>
-        </div>
-        <p class="text-muted small mb-1">
-          Lookup data:
-          <a href="https://10ml.com/perfume-api" target="_blank" rel="noopener"
-            >10ML Fragrance Index</a
-          >
-        </p>
+        <div class="card mb-3">
+          <div class="card-body">
+            <div class="mb-2 position-relative">
+              <label class="form-label small mb-1" for="fragrance-search">Search 10ML (optional)</label>
+              <input
+                class="form-control"
+                id="fragrance-search"
+                autocomplete="off"
+              />
+              <div
+                id="fragrance-results"
+                class="list-group position-absolute w-100"
+                style="z-index: 10"
+              ></div>
+            </div>
+            <p class="text-muted small mb-3">
+              Lookup data:
+              <a href="https://10ml.com/perfume-api" target="_blank" rel="noopener"
+                >10ML Fragrance Index</a
+              >
+            </p>
         <script>
           (function () {
             const input = document.getElementById("fragrance-search");
@@ -141,29 +144,53 @@
             }
           })();
         </script>
-        <div class="row g-2">
+        <div class="row g-2 align-items-end">
           <div class="col-md-3">
-            <input class="form-control" name="brand" placeholder="Brand" required />
+            <label class="form-label small mb-1" for="brand">Brand</label>
+            <input class="form-control" id="brand" name="brand" required />
           </div>
           <div class="col-md-3">
-            <input class="form-control" name="name" placeholder="Name" required />
+            <label class="form-label small mb-1" for="name">Name</label>
+            <input class="form-control" id="name" name="name" required />
           </div>
           <div class="col-md-2">
-            <input class="form-control" type="number" name="size_ml" placeholder="Size (ml)" />
+            <label class="form-label small mb-1" for="size_ml">Size (ml)</label>
+            <input class="form-control" type="number" id="size_ml" name="size_ml" />
           </div>
           <div class="col-md-2">
-            <select class="form-select" name="owned">
+            <label class="form-label small mb-1" for="owned">Status</label>
+            <select class="form-select" id="owned" name="owned">
               <option value="false">Not owned</option>
               <option value="true">Owned</option>
             </select>
           </div>
           <div class="col-md-2">
-            <button class="btn btn-primary w-100" type="submit" aria-label="Add fragrance" title="Add"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+            <button class="btn btn-primary w-100" type="submit" id="addFragranceButton" aria-label="Add fragrance" title="Add"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
           </div>
         </div>
-        <details class="mt-3">
-          <summary>Enter details manually</summary>
-          <p class="text-muted small mt-2">
+          </div>
+        </div>
+        <div class="accordion mb-3" id="addDetailsAccordion">
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button
+                class="accordion-button collapsed"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#collapseManualDetails"
+                aria-expanded="false"
+                aria-controls="collapseManualDetails"
+              >
+                Enter details manually
+              </button>
+            </h2>
+            <div
+              id="collapseManualDetails"
+              class="accordion-collapse collapse"
+              data-bs-parent="#addDetailsAccordion"
+            >
+              <div class="accordion-body">
+          <p class="text-muted small">
             Only needed when the lookup above fails or cannot find the fragrance. Picking a match
             fills these in automatically.
           </p>
@@ -174,7 +201,6 @@
                 class="form-control"
                 id="ref-accords"
                 name="accords"
-                placeholder="fresh, spicy, woody"
               />
             </div>
             <div class="col-md-4">
@@ -183,7 +209,6 @@
                 class="form-control"
                 id="ref-ten-ml-id"
                 name="ten_ml_id"
-                placeholder="dior-sauvage-edt"
               />
             </div>
             <div class="col-md-2">
@@ -193,12 +218,11 @@
                 id="ref-frag-year"
                 name="frag_year"
                 type="number"
-                placeholder="2015"
               />
             </div>
             <div class="col-md-2">
               <label class="form-label small" for="ref-gender">Gender</label>
-              <input class="form-control" id="ref-gender" name="gender" placeholder="men" />
+              <input class="form-control" id="ref-gender" name="gender" />
             </div>
           </div>
           <div class="row g-2 mb-1">
@@ -208,7 +232,6 @@
                 class="form-control"
                 id="ref-family"
                 name="family"
-                placeholder="Aromatic fougere"
               />
             </div>
             <div class="col-md-8">
@@ -217,7 +240,6 @@
                 class="form-control"
                 id="ref-key-notes"
                 name="key_notes"
-                placeholder="bergamot, ambroxan, cedar"
               />
             </div>
           </div>
@@ -229,7 +251,6 @@
                 id="ref-character"
                 name="character"
                 rows="2"
-                placeholder="One-paragraph description of the fragrance."
               ></textarea>
             </div>
           </div>
@@ -241,11 +262,42 @@
                 id="ref-info-url"
                 name="info_url"
                 type="url"
-                placeholder="https://…"
               />
             </div>
           </div>
-        </details>
+              </div>
+            </div>
+          </div>
+        </div>
+        <script>
+          // Native validation cannot focus a field hidden in the
+          // collapsed manual-details accordion, so submission would
+          // block silently. Intercept the Add click instead: if a
+          // manual field is invalid, open the accordion first, then
+          // focus the field and show its validation message.
+          (function () {
+            const collapseEl = document.getElementById("collapseManualDetails");
+            const addBtn = document.getElementById("addFragranceButton");
+            if (!collapseEl || !addBtn || typeof bootstrap === "undefined") return;
+            addBtn.addEventListener("click", (e) => {
+              const invalid = Array.from(
+                collapseEl.querySelectorAll("input, textarea, select"),
+              ).find((field) => !field.validity.valid);
+              if (!invalid) return;
+              e.preventDefault();
+              const reveal = () => {
+                invalid.focus();
+                invalid.reportValidity();
+              };
+              if (collapseEl.classList.contains("show")) {
+                reveal();
+              } else {
+                collapseEl.addEventListener("shown.bs.collapse", reveal, { once: true });
+                bootstrap.Collapse.getOrCreateInstance(collapseEl).show();
+              }
+            });
+          })();
+        </script>
         <script>
           document.querySelector("[data-bookmark-form]").addEventListener("submit", (e) => {
             const labels = e.target.querySelectorAll('input[name="label"]');
@@ -261,23 +313,32 @@
             }
           });
         </script>
-        <p class="text-muted small mt-2">
-          Purchase bookmarks (optional — more can be added later from the detail page)
-        </p>
-        <div class="row g-2 mb-1">
-          <div class="col-md-3">
-            <input class="form-control" name="label" placeholder="Label (e.g. Amazon)" />
-          </div>
-          <div class="col-md-9">
-            <input class="form-control" name="url" type="url" placeholder="https://…" />
-          </div>
-        </div>
-        <div class="row g-2 mb-1">
-          <div class="col-md-3">
-            <input class="form-control" name="label" placeholder="Label (e.g. Brand store)" />
-          </div>
-          <div class="col-md-9">
-            <input class="form-control" name="url" type="url" placeholder="https://…" />
+        <div class="card mb-3">
+          <div class="card-body">
+            <h2 class="h6">Purchase bookmarks</h2>
+            <p class="text-muted small">
+              Optional — more can be added later from the detail page
+            </p>
+            <div class="row g-2 mb-1">
+              <div class="col-md-3">
+                <label class="form-label small mb-1" for="bookmark-label-1">Website</label>
+                <input class="form-control" id="bookmark-label-1" name="label" />
+              </div>
+              <div class="col-md-9">
+                <label class="form-label small mb-1" for="bookmark-url-1">URL</label>
+                <input class="form-control" type="url" id="bookmark-url-1" name="url" />
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-3">
+                <label class="form-label small mb-1" for="bookmark-label-2">Website</label>
+                <input class="form-control" id="bookmark-label-2" name="label" />
+              </div>
+              <div class="col-md-9">
+                <label class="form-label small mb-1" for="bookmark-url-2">URL</label>
+                <input class="form-control" type="url" id="bookmark-url-2" name="url" />
+              </div>
+            </div>
           </div>
         </div>
       </form>

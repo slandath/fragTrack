@@ -4,7 +4,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Wish List — fragTrack</title>
+    <title>{{ if .Owned }}Owned{{ else }}Wish List{{ end }} — fragTrack</title>
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
       rel="stylesheet"
@@ -18,19 +18,22 @@
           <a class="navbar-brand d-flex align-items-center" href="/" aria-label="fragTrack home">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="6" y="1" width="4" height="2.4" rx="0.5"/><path d="M7.1 3.4V5M8.9 3.4V5"/><path d="M7.1 5 4.7 6.8M8.9 5l2.4 1.8"/><rect x="4.7" y="6.8" width="6.6" height="7.2" rx="1.4"/><path d="M6.2 9v3"/></svg>
           </a>
-          <ul class="navbar-nav">
+          <ul class="navbar-nav nav-underline">
             <li class="nav-item"><a class="nav-link" href="/add">Add</a></li>
             <li class="nav-item">
-              <a class="nav-link" href="/?owned=true">Owned</a>
+              <a class="nav-link" href="/">Home</a>
             </li>
             <li class="nav-item">
-              <a class="nav-link active" aria-current="page" href="/">Wish list</a>
+              <a class="nav-link{{ if .Owned }} active{{ end }}"{{ if .Owned }} aria-current="page"{{ end }} href="/wish-list?owned=true">Owned</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link{{ if not .Owned }} active{{ end }}"{{ if not .Owned }} aria-current="page"{{ end }} href="/wish-list">Wish list</a>
             </li>
           </ul>
         </div>
       </nav>
 
-      <h1 class="h4">Wish list</h1>
+      <h1 class="h4">{{ if .Owned }}Owned{{ else }}Wish list{{ end }}</h1>
 
       {{ if .Fragrances }}
       <div class="list-group mt-4">
@@ -38,7 +41,7 @@
         <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
           <div class="me-auto text-break">
             <div class="fw-bold"><a href="/fragrance/{{ .ID }}">{{ .Brand }} {{ .Name }}</a></div>
-            <small class="text-muted">{{ .SizeMl }} ml</small>
+            <small class="text-muted">{{ if .Family }}{{ .Family }}{{ else }}{{ .SizeMl }} ml{{ end }}</small>
           </div>
           <a
             class="btn btn-sm btn-outline-primary text-nowrap"
