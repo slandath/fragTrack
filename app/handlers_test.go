@@ -689,13 +689,16 @@ func TestIconButtons(t *testing.T) {
 	}
 }
 
-// TestDarkLuxeTheme pins the spec 11 theme contract: every page renders
-// the dark color mode with the shared gold palette, and no template
-// hardcodes hex colors outside the theme block.
-func TestDarkLuxeTheme(t *testing.T) {
+// TestDefaultBootstrapTheme pins the default-colors contract: every
+// page renders stock Bootstrap colors — no dark color mode, no custom
+// <style> overrides, and no hardcoded hex colors. The one allowed hex
+// is the favicon's encoded Bootstrap default primary (%230d6efd).
+func TestDefaultBootstrapTheme(t *testing.T) {
 	s := newTestStore(t)
 	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
-	if err := s.CreateFragrance(f, nil); err != nil {
+	if err := s.CreateFragrance(f, []BookmarkLink{
+		{ID: "l1", Label: "Amazon", URL: "https://example.com/a"},
+	}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	srv := newServer(s, mustTemplates())
@@ -716,42 +719,43 @@ func TestDarkLuxeTheme(t *testing.T) {
 	}
 
 	pages := map[string]string{
-		"wish list": call(http.MethodGet, "/"),
-		"owned":     call(http.MethodGet, "/?owned=true"),
-		"detail":    call(http.MethodGet, "/fragrance/f1"),
-		"add":       call(http.MethodGet, "/add"),
+		"wish list":     call(http.MethodGet, "/"),
+		"owned":         call(http.MethodGet, "/?owned=true"),
+		"detail":        call(http.MethodGet, "/fragrance/f1"),
+		"add":           call(http.MethodGet, "/add"),
+		"edit bookmark": call(http.MethodGet, "/fragrances/f1/links/l1/edit"),
 	}
-	hexOutsideStyle := regexp.MustCompile(`(?i)#[0-9a-f]{3,8}\b`)
-	styleBlock := regexp.MustCompile(`(?s)<style>.*?</style>`)
+	hexColor := regexp.MustCompile(`(?i)(?:#|%23)[0-9a-f]{3,8}\b`)
 	for name, body := range pages {
-		if !strings.Contains(body, `data-bs-theme="dark"`) {
-			t.Fatalf("%s: missing dark color mode", name)
-		}
 		for _, want := range []string{
-			"--bs-primary: #a07d2c",
-			// Buttons and links read their own literals, not the
-			// global key — these must be overridden explicitly.
-			"--bs-btn-bg: #a07d2c",
-			"--bs-link-color-rgb: 184, 146, 63",
-			"--frag-oxblood: #7a2e35",
-			".badge-owned",
 			"bootstrap.bundle.min.js",
-			`[data-bs-theme="dark"] .accordion-button::after`,
 			`rel="icon"`,
 		} {
 			if !strings.Contains(body, want) {
-				t.Fatalf("%s: missing gold palette %q", name, want)
+				t.Fatalf("%s: missing shared head asset %q", name, want)
 			}
 		}
-		until := styleBlock.ReplaceAllString(body, "")
-		if hexOutsideStyle.MatchString(until) {
-			t.Fatalf("%s: hardcoded hex color outside theme block", name)
+		for _, gone := range []string{
+			"data-bs-theme",
+			"<style",
+			"--bs-",
+			"--frag-",
+			"badge-owned",
+		} {
+			if strings.Contains(body, gone) {
+				t.Fatalf("%s: custom theme must not contain %q", name, gone)
+			}
+		}
+		withoutFavicon := strings.ReplaceAll(strings.ToLower(body), "%230d6efd", "")
+		if hexColor.MatchString(withoutFavicon) {
+			t.Fatalf("%s: hardcoded hex color outside the favicon", name)
 		}
 	}
 }
 
-// TestOwnedBadge pins the oxblood contract: an owned fragrance shows the
-// Owned badge on its detail page; a not-owned one shows no badge.
+// TestOwnedBadge pins the Owned badge contract: an owned fragrance
+// shows a default Bootstrap primary badge on its detail page; a
+// not-owned one shows no badge.
 func TestOwnedBadge(t *testing.T) {
 	s := newTestStore(t)
 	owned := Fragrance{ID: "owned1", Brand: "Creed", Name: "Aventus", SizeMl: 100, Owned: true}
@@ -773,10 +777,10 @@ func TestOwnedBadge(t *testing.T) {
 		}
 		return rec.Body.String()
 	}
-	if body := call("owned1"); !strings.Contains(body, `<span class="badge badge-owned align-middle">Owned</span>`) {
+	if body := call("owned1"); !strings.Contains(body, `<span class="badge text-bg-primary align-middle">Owned</span>`) {
 		t.Fatalf("owned detail must show the Owned badge")
 	}
-	if body := call("plain1"); strings.Contains(body, `<span class="badge badge-owned`) {
+	if body := call("plain1"); strings.Contains(body, `<span class="badge text-bg-primary`) {
 		t.Fatalf("not-owned detail must not show the Owned badge")
 	}
 }
