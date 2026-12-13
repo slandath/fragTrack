@@ -32,7 +32,7 @@ func TestHandlerFlow(t *testing.T) {
 	}
 
 	// List renders the seeded fragrance as a list group, not a table.
-	rec := call(http.MethodGet, "/")
+	rec := call(http.MethodGet, "/wish-list")
 	listBody := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(listBody, "Aventus") {
 		t.Fatalf("list: %d %s", rec.Code, listBody)
@@ -56,7 +56,7 @@ func TestHandlerFlow(t *testing.T) {
 	for _, want := range []string{
 		`id="fragranceAccordion"`, `data-bs-toggle="collapse"`, "Bookmarks (1)", "https://example.com/a",
 		`<label class="form-label small mb-1" for="url">URL</label>`,
-		`<label class="form-label small mb-1" for="label">Label</label>`,
+		`<label class="form-label small mb-1" for="label">Website</label>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("detail page must contain %q", want)
@@ -363,12 +363,15 @@ func TestCreateFragranceWithReferenceInfo(t *testing.T) {
 		t.Fatalf("reference info must store: %+v", got)
 	}
 
-	rec = postForm(t, h, http.MethodGet, "/", nil)
+	rec = postForm(t, h, http.MethodGet, "/wish-list", nil)
 	body := rec.Body.String()
-	for _, gone := range []string{"10ML info", "Aromatic fougere", "View on 10ML"} {
+	for _, gone := range []string{"10ML info", "View on 10ML"} {
 		if rec.Code != http.StatusOK || strings.Contains(body, gone) {
 			t.Fatalf("list must not show reference panel %q: %d", gone, rec.Code)
 		}
+	}
+	if !strings.Contains(body, "Aromatic fougere") {
+		t.Fatalf("list must show the fragrance family in place of size: %d", rec.Code)
 	}
 
 	rec = postForm(t, h, http.MethodGet, "/fragrance/"+got.ID, nil)
@@ -487,8 +490,8 @@ func TestEditClearsStaleReferenceInfo(t *testing.T) {
 
 // TestAddPageSplit pins the issue #70 page split: /add serves the
 // standalone add form (lookup search plus the collapsed manual-details
-// inputs for every reference field), while / renders the wish-list
-// table with no trace of the form.
+// inputs for every reference field), while /wish-list renders the
+// wish list with no trace of the form.
 func TestAddPageSplit(t *testing.T) {
 	s := newTestStore(t)
 	srv := newServer(s, mustTemplates())
@@ -505,14 +508,21 @@ func TestAddPageSplit(t *testing.T) {
 		`name="gender"`, `name="family"`, `name="key_notes"`,
 		`name="character"`, `name="info_url"`,
 		`action="/fragrances"`,
-		`href="/?owned=true"`, `href="/"`, `href="/add"`,
+		`href="/wish-list?owned=true"`, `href="/"`, `href="/add"`, `href="/wish-list"`,
+		`id="addDetailsAccordion"`, `id="collapseManualDetails"`,
+		`for="brand"`, `for="name"`, `for="size_ml"`, `for="owned"`,
+		`for="bookmark-label-1"`, `for="bookmark-url-2"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("add page must contain %q", want)
 		}
 	}
 
-	rec = postForm(t, h, http.MethodGet, "/", nil)
+	if strings.Contains(body, "placeholder=") {
+		t.Fatalf("add page must label every input instead of using placeholders")
+	}
+
+	rec = postForm(t, h, http.MethodGet, "/wish-list", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("wish list: %d %q", rec.Code, rec.Body.String())
 	}
@@ -564,9 +574,13 @@ func TestHandlerAuthGate(t *testing.T) {
 }
 
 // TestNavbar marks the active page in a shared Bootstrap navbar on
-// every page: brand plus Add / Owned / Wish list links in alphabetical
-// order, exactly one active link matching the current page. On the
-// wish list the fragrance name itself links to its detail page.
+// every page: brand plus Add / Home / Owned / Wish list links in
+// alphabetical order (nav-underline emphasis), exactly one active link
+// matching the current page. The list heading follows the view
+// (Owned vs Wish list). On the wish list the fragrance name itself
+// links to its detail page; on the detail page the fragrance fields
+// start disabled behind a single edit toggle, and the add-bookmark
+// form lives inside the Bookmarks accordion.
 func TestNavbar(t *testing.T) {
 	s := newTestStore(t)
 	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
@@ -576,7 +590,11 @@ func TestNavbar(t *testing.T) {
 	srv := newServer(s, mustTemplates())
 	handler := requireSecret("s3cret", srv.routes())
 	call := func(method, target string) string {
-		req := httptest.NewRequest(method, target+"?key=s3cret", nil)
+		sep := "?key="
+		if strings.Contains(target, "?") {
+			sep = "&key="
+		}
+		req := httptest.NewRequest(method, target+sep+"s3cret", nil)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
@@ -586,35 +604,71 @@ func TestNavbar(t *testing.T) {
 	}
 
 	pages := map[string]string{
-		"wish list": call(http.MethodGet, "/"),
+		"home":      call(http.MethodGet, "/"),
+		"wish list": call(http.MethodGet, "/wish-list"),
+		"owned":     call(http.MethodGet, "/wish-list?owned=true"),
 		"detail":    call(http.MethodGet, "/fragrance/f1"),
 		"add":       call(http.MethodGet, "/add"),
 	}
 	active := map[string]string{
-		"wish list": `<a class="nav-link active" aria-current="page" href="/">Wish list</a>`,
+		"home":      `<a class="nav-link active" aria-current="page" href="/">Home</a>`,
+		"wish list": `<a class="nav-link active" aria-current="page" href="/wish-list">Wish list</a>`,
+		"owned":     `<a class="nav-link active" aria-current="page" href="/wish-list?owned=true">Owned</a>`,
 		"detail":    "",
 		"add":       `<a class="nav-link active" aria-current="page" href="/add">Add</a>`,
 	}
 	for name, body := range pages {
 		for _, want := range []string{
 			`<nav class="navbar navbar-expand bg-body-secondary`,
+			`navbar-nav nav-underline`,
 			`<a class="navbar-brand d-flex align-items-center" href="/" aria-label="fragTrack home">`,
 			`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"`,
 			`M7.1 5 4.7 6.8M8.9 5l2.4 1.8`,
-			`href="/?owned=true">Owned</a>`,
+			`href="/wish-list?owned=true">Owned</a>`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s: missing navbar element %q", name, want)
 			}
 		}
 		add := strings.Index(body, `href="/add">Add</a>`)
-		owned := strings.Index(body, `href="/?owned=true">Owned</a>`)
-		wish := strings.Index(body, `href="/">Wish list</a>`)
-		if !(0 <= add && add < owned && owned < wish) {
-			t.Fatalf("%s: nav links must run Add, Owned, Wish list (got indexes %d, %d, %d)", name, add, owned, wish)
+		home := strings.Index(body, `href="/">Home</a>`)
+		owned := strings.Index(body, `href="/wish-list?owned=true">Owned</a>`)
+		wish := strings.Index(body, `href="/wish-list">Wish list</a>`)
+		if !(0 <= add && add < home && home < owned && owned < wish) {
+			t.Fatalf("%s: nav links must run Add, Home, Owned, Wish list (got indexes %d, %d, %d, %d)", name, add, home, owned, wish)
 		}
-		if name == "wish list" && !strings.Contains(body, `<a href="/fragrance/f1">Creed Aventus</a>`) {
-			t.Fatalf("wish list: fragrance name must link to its detail page")
+		if name == "wish list" {
+			if !strings.Contains(body, `<a href="/fragrance/f1">Creed Aventus</a>`) {
+				t.Fatalf("wish list: fragrance name must link to its detail page")
+			}
+			if !strings.Contains(body, `<h1 class="h4">Wish list</h1>`) {
+				t.Fatalf("wish list: heading must say Wish list")
+			}
+			if !strings.Contains(body, "100 ml") {
+				t.Fatalf("wish list: size must show when family is empty")
+			}
+		}
+		if name == "owned" && !strings.Contains(body, `<h1 class="h4">Owned</h1>`) {
+			t.Fatalf("owned: heading must say Owned")
+		}
+		if name == "home" && !strings.Contains(body, "Welcome to fragTrack") {
+			t.Fatalf("home: landing page must explain the site")
+		}
+		if name == "detail" {
+			for _, want := range []string{
+				`<fieldset id="fragranceEditFields" disabled>`,
+				`id="fragranceEditToggle"`,
+				`aria-pressed="false"`,
+			} {
+				if !strings.Contains(body, want) {
+					t.Fatalf("detail: missing disabled-by-default edit fieldset %q", want)
+				}
+			}
+			accordion := strings.Index(body, `id="collapseBookmarks"`)
+			website := strings.Index(body, `for="label">Website</label>`)
+			if !(0 <= accordion && accordion < website) {
+				t.Fatalf("detail: add-bookmark form must live inside the Bookmarks accordion")
+			}
 		}
 		if strings.Contains(body, "confirm(") {
 			t.Fatalf("%s: native confirm() must not be used for deletes", name)
@@ -623,7 +677,7 @@ func TestNavbar(t *testing.T) {
 		if (name == "wish list" || name == "detail") && !hasModal {
 			t.Fatalf("%s: delete confirmation modal missing", name)
 		}
-		if name == "add" && hasModal {
+		if (name == "add" || name == "home") && hasModal {
 			t.Fatalf("%s: no deletes on this page, confirmation modal must be absent", name)
 		}
 		if want := active[name]; want != "" && !strings.Contains(body, want) {
@@ -658,13 +712,16 @@ func TestIconButtons(t *testing.T) {
 	}
 
 	pages := map[string]string{
-		"wish list": call(http.MethodGet, "/"),
+		"wish list": call(http.MethodGet, "/wish-list"),
 		"detail":    call(http.MethodGet, "/fragrance/f1"),
 		"add":       call(http.MethodGet, "/add"),
 	}
 	for _, want := range []string{
 		"bootstrap-icons",
 		"navbar navbar-expand bg-body-secondary",
+		"navbar-nav nav-underline",
+		`id="fragranceEditToggle"`,
+		`aria-label="Edit fragrance details"`,
 		`aria-label="Primary"`,
 		`<i class="bi bi-info-circle" aria-hidden="true"></i>`,
 		`<i class="bi bi-trash" aria-hidden="true"></i>`,
@@ -747,8 +804,9 @@ func TestDefaultBootstrapTheme(t *testing.T) {
 	}
 
 	pages := map[string]string{
-		"wish list":     call(http.MethodGet, "/"),
-		"owned":         call(http.MethodGet, "/?owned=true"),
+		"home":          call(http.MethodGet, "/"),
+		"wish list":     call(http.MethodGet, "/wish-list"),
+		"owned":         call(http.MethodGet, "/wish-list?owned=true"),
 		"detail":        call(http.MethodGet, "/fragrance/f1"),
 		"add":           call(http.MethodGet, "/add"),
 		"edit bookmark": call(http.MethodGet, "/fragrances/f1/links/l1/edit"),

@@ -20,7 +20,8 @@ func newServer(store Store, tpl *template.Template) *server {
 func (s *server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
-	mux.HandleFunc("GET /{$}", s.listPage)
+	mux.HandleFunc("GET /{$}", s.homePage)
+	mux.HandleFunc("GET /wish-list", s.listPage)
 	mux.HandleFunc("GET /add", s.addPage)
 
 	mux.HandleFunc("GET /fragrance/{id}", s.detailPage)
@@ -46,8 +47,14 @@ func (s *server) render(w http.ResponseWriter, name string, data any) {
 	}
 }
 
+// homePage renders the landing page explaining the site's pages.
+func (s *server) homePage(w http.ResponseWriter, r *http.Request) {
+	s.render(w, "home", nil)
+}
+
 type listData struct {
 	Fragrances []Fragrance
+	Owned      bool
 }
 
 func (s *server) listPage(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +74,7 @@ func (s *server) listPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "list fragrances", http.StatusInternalServerError)
 		return
 	}
-	s.render(w, "list", listData{Fragrances: fragrances})
+	s.render(w, "list", listData{Fragrances: fragrances, Owned: *owned})
 }
 
 // addPage renders the dedicated add-fragrance form: 10ML search input
@@ -334,5 +341,5 @@ func (s *server) deleteFragrance(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "delete fragrance", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/wish-list", http.StatusSeeOther)
 }
