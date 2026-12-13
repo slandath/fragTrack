@@ -512,6 +512,7 @@ func TestAddPageSplit(t *testing.T) {
 		`id="addDetailsAccordion"`, `id="collapseManualDetails"`,
 		`id="addFragranceButton"`, "reportValidity", "shown.bs.collapse",
 		`for="brand"`, `for="name"`, `for="size_ml"`, `for="owned"`,
+		`name="size_ml" required min="1" max="9999"`,
 		`for="bookmark-label-1"`, `for="bookmark-url-2"`,
 	} {
 		if !strings.Contains(body, want) {
