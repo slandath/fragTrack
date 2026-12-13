@@ -661,6 +661,10 @@ func TestNavbar(t *testing.T) {
 				`<fieldset id="fragranceEditFields" disabled>`,
 				`id="fragranceEditToggle"`,
 				`aria-pressed="false"`,
+				`name="size_ml"`,
+				"required",
+				`min="1"`,
+				`max="9999"`,
 			} {
 				if !strings.Contains(body, want) {
 					t.Fatalf("detail: missing disabled-by-default edit fieldset %q", want)
