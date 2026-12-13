@@ -165,7 +165,7 @@
             </select>
           </div>
           <div class="col-md-2">
-            <button class="btn btn-primary w-100" type="submit" aria-label="Add fragrance" title="Add"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+            <button class="btn btn-primary w-100" type="submit" id="addFragranceButton" aria-label="Add fragrance" title="Add"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
           </div>
         </div>
           </div>
@@ -269,6 +269,30 @@
             </div>
           </div>
         </div>
+        <script>
+          // Native validation cannot focus a field hidden in the
+          // collapsed manual-details accordion, so submission would
+          // block silently. Intercept the Add click instead: if a
+          // manual field is invalid, open the accordion first, then
+          // focus the field and show its validation message.
+          (function () {
+            const collapseEl = document.getElementById("collapseManualDetails");
+            const addBtn = document.getElementById("addFragranceButton");
+            if (!collapseEl || !addBtn || typeof bootstrap === "undefined") return;
+            addBtn.addEventListener("click", (e) => {
+              const invalid = Array.from(
+                collapseEl.querySelectorAll("input, textarea, select"),
+              ).find((field) => !field.validity.valid);
+              if (!invalid) return;
+              e.preventDefault();
+              bootstrap.Collapse.getOrCreateInstance(collapseEl).show();
+              requestAnimationFrame(() => {
+                invalid.focus();
+                invalid.reportValidity();
+              });
+            });
+          })();
+        </script>
         <script>
           document.querySelector("[data-bookmark-form]").addEventListener("submit", (e) => {
             const labels = e.target.querySelectorAll('input[name="label"]');
