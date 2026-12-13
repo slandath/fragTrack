@@ -55,6 +55,8 @@ func TestHandlerFlow(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`id="fragranceAccordion"`, `data-bs-toggle="collapse"`, "Bookmarks (1)", "https://example.com/a",
+		`<label class="form-label small mb-1" for="url">URL</label>`,
+		`<label class="form-label small mb-1" for="label">Label</label>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("detail page must contain %q", want)
@@ -597,6 +599,7 @@ func TestNavbar(t *testing.T) {
 			`<nav class="navbar navbar-expand`,
 			`<a class="navbar-brand d-flex align-items-center" href="/" aria-label="fragTrack home">`,
 			`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"`,
+			`M7.1 5 4.7 6.8M8.9 5l2.4 1.8`,
 			`href="/?owned=true">Owned</a>`,
 		} {
 			if !strings.Contains(body, want) {
@@ -733,6 +736,8 @@ func TestDarkLuxeTheme(t *testing.T) {
 			"--frag-oxblood: #7a2e35",
 			".badge-owned",
 			"bootstrap.bundle.min.js",
+			`[data-bs-theme="dark"] .accordion-button::after`,
+			`rel="icon"`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s: missing gold palette %q", name, want)
