@@ -576,9 +576,9 @@ func TestHandlerAuthGate(t *testing.T) {
 }
 
 // TestNavbar marks the active page in a shared Bootstrap navbar on
-// every page: brand plus Add / Home / Owned / Wish list links in
-// alphabetical order (nav-underline emphasis), exactly one active link
-// matching the current page. The list heading follows the view
+// every page: brand plus Home first, then Add / Owned / Wish list
+// links in alphabetical order (nav-underline emphasis), exactly one
+// active link matching the current page. The list heading follows the view
 // (Owned vs Wish list). On the wish list the fragrance name itself
 // links to its detail page; on the detail page the fragrance fields
 // start disabled behind a single edit toggle, and the add-bookmark
@@ -636,8 +636,8 @@ func TestNavbar(t *testing.T) {
 		home := strings.Index(body, `href="/">Home</a>`)
 		owned := strings.Index(body, `href="/wish-list?owned=true">Owned</a>`)
 		wish := strings.Index(body, `href="/wish-list">Wish list</a>`)
-		if !(0 <= add && add < home && home < owned && owned < wish) {
-			t.Fatalf("%s: nav links must run Add, Home, Owned, Wish list (got indexes %d, %d, %d, %d)", name, add, home, owned, wish)
+		if !(0 <= home && home < add && add < owned && owned < wish) {
+			t.Fatalf("%s: nav links must run Home, Add, Owned, Wish list (got indexes %d, %d, %d, %d)", name, home, add, owned, wish)
 		}
 		if name == "wish list" {
 			if !strings.Contains(body, `<a href="/fragrance/f1">Creed Aventus</a>`) {
