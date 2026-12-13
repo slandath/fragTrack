@@ -285,11 +285,16 @@
               ).find((field) => !field.validity.valid);
               if (!invalid) return;
               e.preventDefault();
-              bootstrap.Collapse.getOrCreateInstance(collapseEl).show();
-              requestAnimationFrame(() => {
+              const reveal = () => {
                 invalid.focus();
                 invalid.reportValidity();
-              });
+              };
+              if (collapseEl.classList.contains("show")) {
+                reveal();
+              } else {
+                collapseEl.addEventListener("shown.bs.collapse", reveal, { once: true });
+                bootstrap.Collapse.getOrCreateInstance(collapseEl).show();
+              }
             });
           })();
         </script>

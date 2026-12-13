@@ -510,7 +510,7 @@ func TestAddPageSplit(t *testing.T) {
 		`action="/fragrances"`,
 		`href="/wish-list?owned=true"`, `href="/"`, `href="/add"`, `href="/wish-list"`,
 		`id="addDetailsAccordion"`, `id="collapseManualDetails"`,
-		`id="addFragranceButton"`, "reportValidity",
+		`id="addFragranceButton"`, "reportValidity", "shown.bs.collapse",
 		`for="brand"`, `for="name"`, `for="size_ml"`, `for="owned"`,
 		`for="bookmark-label-1"`, `for="bookmark-url-2"`,
 	} {
