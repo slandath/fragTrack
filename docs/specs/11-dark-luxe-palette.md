@@ -18,6 +18,8 @@ Single source of truth: `templates/theme.html`, a `<style>` block loaded after t
 - Links resolve through `--bs-link-color-rgb` / `--bs-link-hover-color-rgb` (`184, 146, 63` / `201, 164, 92`), not just `--bs-link-color` — both pairs are set.
 - `--bs-body-bg: #101214` (near-black, darker than Bootstrap's default dark surface)
 - `--bs-primary-bg-subtle: #241e10`, `--bs-primary-text-emphasis: #ddc084` (alert/badge tint variants)
+- Accordion chevrons recolored by matching Bootstrap's own `[data-bs-theme="dark"] .accordion-button::after` selector (0-2-1 beats a `:root` override at 0-1-0) and winning on source order: bronze chevron collapsed, light-gold when open.
+- Favicon: the navbar flacon as a `data:` SVG `rel="icon"` link in the shared theme partial, so it tracks the logo.
 - Oxblood secondary for settled/kept state: `--frag-oxblood: #7a2e35` (+ `-rgb`, `-contrast #f3e4e6`), consumed only by `.badge-owned` (oxblood fill, cream text). Red stays strictly destructive.
 - Real Bootstrap accordion on the detail page (single `fragranceAccordion`: open-by-default Bookmarks item, collapsed 10ML `refinfo` item, exclusive open via `data-bs-parent`), driven by the official bundle from the same CDN. Applied to both collapsibles so they match. (Owner decision 2026-12-11: real component over the CSS imitation; spec 09's no-JS rule amended accordingly.)
 
