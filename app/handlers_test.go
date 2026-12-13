@@ -564,8 +564,9 @@ func TestHandlerAuthGate(t *testing.T) {
 }
 
 // TestNavbar marks the active page in a shared Bootstrap navbar on
-// every page: brand plus Wish list / Owned / Add links, exactly one
-// active link matching the current page.
+// every page: brand plus Add / Owned / Wish list links in alphabetical
+// order, exactly one active link matching the current page. On the
+// wish list the fragrance name itself links to its detail page.
 func TestNavbar(t *testing.T) {
 	s := newTestStore(t)
 	f := Fragrance{ID: "f1", Brand: "Creed", Name: "Aventus", SizeMl: 100}
@@ -596,7 +597,7 @@ func TestNavbar(t *testing.T) {
 	}
 	for name, body := range pages {
 		for _, want := range []string{
-			`<nav class="navbar navbar-expand`,
+			`<nav class="navbar navbar-expand bg-body-secondary`,
 			`<a class="navbar-brand d-flex align-items-center" href="/" aria-label="fragTrack home">`,
 			`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"`,
 			`M7.1 5 4.7 6.8M8.9 5l2.4 1.8`,
@@ -605,6 +606,15 @@ func TestNavbar(t *testing.T) {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s: missing navbar element %q", name, want)
 			}
+		}
+		add := strings.Index(body, `href="/add">Add</a>`)
+		owned := strings.Index(body, `href="/?owned=true">Owned</a>`)
+		wish := strings.Index(body, `href="/">Wish list</a>`)
+		if !(0 <= add && add < owned && owned < wish) {
+			t.Fatalf("%s: nav links must run Add, Owned, Wish list (got indexes %d, %d, %d)", name, add, owned, wish)
+		}
+		if name == "wish list" && !strings.Contains(body, `<a href="/fragrance/f1">Creed Aventus</a>`) {
+			t.Fatalf("wish list: fragrance name must link to its detail page")
 		}
 		if want := active[name]; want != "" && !strings.Contains(body, want) {
 			t.Fatalf("%s: missing active nav marker %q", name, want)
@@ -644,7 +654,7 @@ func TestIconButtons(t *testing.T) {
 	}
 	for _, want := range []string{
 		"bootstrap-icons",
-		"navbar navbar-expand bg-body-tertiary",
+		"navbar navbar-expand bg-body-secondary",
 		`aria-label="Primary"`,
 		`<i class="bi bi-info-circle" aria-hidden="true"></i>`,
 		`<i class="bi bi-trash" aria-hidden="true"></i>`,
