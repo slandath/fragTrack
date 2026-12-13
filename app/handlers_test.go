@@ -616,6 +616,16 @@ func TestNavbar(t *testing.T) {
 		if name == "wish list" && !strings.Contains(body, `<a href="/fragrance/f1">Creed Aventus</a>`) {
 			t.Fatalf("wish list: fragrance name must link to its detail page")
 		}
+		if strings.Contains(body, "confirm(") {
+			t.Fatalf("%s: native confirm() must not be used for deletes", name)
+		}
+		hasModal := strings.Contains(body, `id="deleteConfirmModal"`)
+		if (name == "wish list" || name == "detail") && !hasModal {
+			t.Fatalf("%s: delete confirmation modal missing", name)
+		}
+		if name == "add" && hasModal {
+			t.Fatalf("%s: no deletes on this page, confirmation modal must be absent", name)
+		}
 		if want := active[name]; want != "" && !strings.Contains(body, want) {
 			t.Fatalf("%s: missing active nav marker %q", name, want)
 		}
@@ -674,6 +684,10 @@ func TestIconButtons(t *testing.T) {
 		`title="Add link"`,
 		`title="Remove"`,
 		`title="Add"`,
+		`id="deleteConfirmModal"`,
+		`data-delete-message="Delete Creed Aventus? This cannot be undone."`,
+		`data-delete-message="Remove bookmark Amazon?"`,
+		`data-confirm-label="Remove"`,
 	} {
 		found := false
 		for name, body := range pages {
@@ -687,12 +701,16 @@ func TestIconButtons(t *testing.T) {
 			t.Fatalf("no page contains %q", want)
 		}
 	}
+	deleteModalBlock := regexp.MustCompile(`(?s)<div\s+class="modal fade".*?</script>`)
 	for _, gone := range []string{
 		">Details</a>", ">Delete</button>", ">Save</button>",
 		">Add link</button>", ">Remove</button>", ">Add</button>",
 	} {
 		for name, body := range pages {
-			if strings.Contains(body, gone) {
+			// The confirmation modal's submit button carries a text
+			// label by design; only the row action buttons must stay
+			// icon-only, so exclude the modal block from this check.
+			if strings.Contains(deleteModalBlock.ReplaceAllString(body, ""), gone) {
 				t.Fatalf("%s must not contain text button %q", name, gone)
 			}
 		}

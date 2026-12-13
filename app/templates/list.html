@@ -49,7 +49,6 @@
           <form
             method="post"
             action="/fragrances/{{ .ID }}/delete"
-            onsubmit="return confirm('Delete?');"
             class="d-inline"
           >
             <button
@@ -57,6 +56,8 @@
               type="submit"
               aria-label="Delete {{ .Brand }} {{ .Name }}"
               title="Delete"
+              data-delete-message="Delete {{ .Brand }} {{ .Name }}? This cannot be undone."
+              data-confirm-label="Delete"
             ><i class="bi bi-trash" aria-hidden="true"></i></button>
           </form>
         </div>
@@ -66,6 +67,7 @@
       <p class="text-muted mt-4">No fragrances yet. <a href="/add">Add one</a>.</p>
       {{ end }}
     </div>
+    {{ template "deleteconfirm" }}
   </body>
 </html>
 {{ end }}

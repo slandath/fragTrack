@@ -104,10 +104,9 @@
                   <form
                     method="post"
                     action="/fragrances/{{ .FragranceID }}/links/{{ .ID }}/delete"
-                    onsubmit="return confirm('Remove this bookmark?');"
                     class="d-inline"
                   >
-                    <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Remove bookmark: {{ .Label }}" title="Remove"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Remove bookmark: {{ .Label }}" title="Remove" data-delete-message="Remove bookmark {{ .Label }}?" data-confirm-label="Remove"><i class="bi bi-trash" aria-hidden="true"></i></button>
                   </form>
                 </div>
               </div>
@@ -149,6 +148,7 @@
         </div>
       </form>
     </div>
+    {{ template "deleteconfirm" }}
   </body>
 </html>
 {{ end }}
