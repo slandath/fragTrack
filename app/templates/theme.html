@@ -6,64 +6,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <link
   rel="icon"
-  href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b8923f' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='1' width='4' height='2.4' rx='0.5'/%3E%3Cpath d='M7.1 3.4V5M8.9 3.4V5'/%3E%3Cpath d='M7.1 5 4.7 6.8M8.9 5l2.4 1.8'/%3E%3Crect x='4.7' y='6.8' width='6.6' height='7.2' rx='1.4'/%3E%3Cpath d='M6.2 9v3'/%3E%3C/svg%3E"
+  href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230d6efd' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='1' width='4' height='2.4' rx='0.5'/%3E%3Cpath d='M7.1 3.4V5M8.9 3.4V5'/%3E%3Cpath d='M7.1 5 4.7 6.8M8.9 5l2.4 1.8'/%3E%3Crect x='4.7' y='6.8' width='6.6' height='7.2' rx='1.4'/%3E%3Cpath d='M6.2 9v3'/%3E%3C/svg%3E"
 />
-<style>
-  :root {
-    --bs-primary: #a07d2c;
-    --bs-primary-rgb: 160, 125, 44;
-    --bs-link-color: #b8923f;
-    --bs-link-color-rgb: 184, 146, 63;
-    --bs-link-hover-color: #c9a45c;
-    --bs-link-hover-color-rgb: 201, 164, 92;
-    --bs-body-bg: #101214;
-    --bs-primary-bg-subtle: #241e10;
-    --bs-primary-text-emphasis: #ddc084;
-    --frag-oxblood: #7a2e35;
-    --frag-oxblood-rgb: 122, 46, 53;
-    --frag-oxblood-contrast: #f3e4e6;
-  }
-  /* Accordion chevrons: Bootstrap's own [data-bs-theme="dark"]
-     .accordion-button::after rule (0-2-1) beats a :root override
-     (0-1-0), so match its selector and win by source order. Bronze
-     chevron collapsed, light-gold chevron when open. */
-  [data-bs-theme="dark"] .accordion-button::after {
-    --bs-accordion-btn-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23b8923f'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
-    --bs-accordion-btn-active-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23ddc084'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
-  }
-  /* Owned marker: oxblood is reserved for settled/kept state. Red stays
-     strictly destructive. */
-  .badge-owned {
-    color: #f3e4e6;
-    background-color: #7a2e35;
-    border: 1px solid #96505a;
-  }
-  .btn-primary {
-    --bs-btn-color: #f4ede0;
-    --bs-btn-bg: #a07d2c;
-    --bs-btn-border-color: #a07d2c;
-    --bs-btn-hover-color: #f4ede0;
-    --bs-btn-hover-bg: #b8923f;
-    --bs-btn-hover-border-color: #b8923f;
-    --bs-btn-focus-shadow-rgb: 160, 125, 44;
-    --bs-btn-active-color: #f4ede0;
-    --bs-btn-active-bg: #c9a45c;
-    --bs-btn-active-border-color: #c9a45c;
-    --bs-btn-disabled-color: #f4ede0;
-    --bs-btn-disabled-bg: #6e5620;
-    --bs-btn-disabled-border-color: #6e5620;
-  }
-  .btn-outline-primary {
-    --bs-btn-color: #b8923f;
-    --bs-btn-border-color: #b8923f;
-    --bs-btn-hover-color: #f4ede0;
-    --bs-btn-hover-bg: #b8923f;
-    --bs-btn-hover-border-color: #b8923f;
-    --bs-btn-focus-shadow-rgb: 184, 146, 63;
-    --bs-btn-active-color: #f4ede0;
-    --bs-btn-active-bg: #b8923f;
-    --bs-btn-active-border-color: #b8923f;
-    --bs-btn-disabled-color: #6e5620;
-  }
-</style>
 {{ end }}

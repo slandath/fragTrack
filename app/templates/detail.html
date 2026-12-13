@@ -1,6 +1,6 @@
 {{ define "detail" }}
 <!doctype html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -31,7 +31,7 @@
       </nav>
 
       <h1 class="h4">
-        {{ .Fragrance.Brand }} {{ .Fragrance.Name }} {{ if .Fragrance.Owned }}<span class="badge badge-owned align-middle">Owned</span>{{ end }}
+        {{ .Fragrance.Brand }} {{ .Fragrance.Name }} {{ if .Fragrance.Owned }}<span class="badge text-bg-primary align-middle">Owned</span>{{ end }}
       </h1>
 
       <form method="post" action="/fragrances/{{ .Fragrance.ID }}/edit">
