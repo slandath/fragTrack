@@ -14,14 +14,15 @@ Agents ship every change without the owner driving any step. They open a PR, han
 - Every route except `/healthz` is gated by the app secret, so a `401 unauthorized` on `/` is the expected, healthy answer. Agents never use the owner's secret.
 - Railway PR environments are on: each PR gets a `fragTrack-pr-<n>` environment. Only `production` is verified.
 - A Railway deploy can stick in `BUILDING` after a failed buildkit push (Landmines). Read the build logs before treating it as a failure or retriggering.
+- The binary refuses to start against a database whose `meta` version is newer than its `schemaVersion` (`app/store.go`), and the startup backup is taken after the migration runs. So a redeploy or revert past a schema version bump leaves production down, and only the owner can restore a pre-upgrade copy from the volume. That is why a version bump is on the stop list.
 - Agents run `gh` as the owner, so their PRs are the owner's and GitHub can't take an approval from them. No approval is required.
-- CodeRabbit is the only reviewer. Its free tier allows about one review an hour across all the owner's repos, and an over-limit PR gets "Review limit reached".
+- CodeRabbit is the only reviewer. Its free tier rate-limits reviews, and an over-limit PR gets "Review limit reached" instead of a review.
 
 ## Workflow
 
 1. **Sweep first.** No agent runs on a schedule, so work only moves when a session runs. Start every session with these, in order:
    - **Freeze check.** If an open issue has the `deploy-freeze` label, a rollback is in progress. Finish it (step 8) before anything else.
-   - **Interrupted deploy checks.** Trust only `Deploy verified:` comments written by `slandath` (the account agents run as) whose merge SHA matches their PR's merge commit, and ignore any others. If the newest merged PR (`gh pr list --state merged --limit 5`) has no trusted record, run step 7 for it now. Older merged PRs without one were superseded: a newer deploy replaced theirs, which is why they read `REMOVED`. That is not a failure. Comment `Deploy verified: superseded by #<m> (<sha>)` on each instead.
+   - **Interrupted deploy checks.** Trust only `Deploy verified:` comments written by `slandath` (the account agents run as) whose merge SHA matches their PR's merge commit, and ignore any others. Find the newest merges with `gh pr list --state merged --limit 30 --json number,mergedAt,mergeCommit --jq 'sort_by(.mergedAt) | reverse | .[:5]'` (the plain list is ordered by creation, not merge time). If the newest has no trusted record, run step 7 for it now. Older merged PRs without one were superseded: a newer deploy replaced theirs, which is why they read `REMOVED`. That is not a failure. Comment `Deploy verified: superseded by #<m> (<sha>)` on each instead.
    - **Open PRs.** Run `gh pr list --limit 200`. Disarm any armed PR labeled `hold` or `needs-owner` (`gh pr merge <n> --disable-auto`), then skip it. Take the rest (Dependabot or agent, oldest first) through steps 3–7 before your own task. If a PR needs more than you can do in the session, add `needs-owner` and comment where it stopped.
 2. **Branch and open the PR.** Never push to `main`. Branch from the latest `origin/main`, named `<type>/<short-name>` (`fix/`, `feat/`, `ci/`, `docs/`, `spec/`), one PR per spec or issue. Run the local checks, then open the PR without asking: ready for review (CodeRabbit skips drafts), with a plain title and a body listing what changed, the governing spec, what was verified (commands and results), and what wasn't. Use `Fixes #n` only when the PR fully resolves the issue, otherwise `Refs #n`.
 3. **Wait without busy-polling.** After each push, wait for CI and for CodeRabbit's review of the head commit. Use the host's PR-watch tool if there is one; otherwise check every few minutes at most.
@@ -37,6 +38,7 @@ Agents ship every change without the owner driving any step. They open a PR, han
    - the PR changes a required CI job (steps, triggers or name), branch protection, rulesets, repo settings, Railway config, a workflow's `permissions:`, or secrets. Other workflow edits and `.coderabbit.yaml` changes auto-merge;
    - the PR adds or accepts a spec, removes a spec decision, or changes `AGENTS.md`, and the owner's approval isn't recorded in the PR body. Small spec edits (step 9), checking acceptance boxes, and moving `active.md` to the next queued spec auto-merge;
    - a migration drops or renames a table or column, or deletes data (additive migrations auto-merge);
+   - the PR raises `schemaVersion` in `app/store.go`, even with an additive migration (a rollback can't run the old binary against the upgraded database);
    - CodeRabbit or CodeQL flags a security problem you can't fix;
    - it has had 3 review rounds without a clean pass, CI is still red after 2 fix attempts, or a conflict won't resolve cleanly;
    - it carries `hold` (the owner's brake; agents never add or remove it). Adding `hold` doesn't stop a PR that is already armed: agents disarm it at their next sweep, and the owner can stop it at once with **Disable auto-merge** on the PR;
