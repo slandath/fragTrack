@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit behavior lives in the repo (docs/specs/agent-pr-workflow.md).
+language: en-US
+reviews:
+  profile: chill
+  # Comments only: no approval is required to merge.
+  request_changes_workflow: false
+  high_level_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!client/**"
+    - "!dist/**"
+  path_instructions:
+    - path: "docs/specs/**"
+      instructions: >-
+        active.md names the governing spec; on conflict the active spec wins
+        over code and chat. Flag a spec edit that removes a decision or widens
+        scope beyond a small clarification.
+    - path: ".github/workflows/**"
+      instructions: >-
+        Required checks: build, vet, format, test. Flag any change that weakens them:
+        removed steps, narrowed triggers, renamed jobs, broader permissions.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "docs/specs/**/*.md"
