@@ -1,5 +1,7 @@
 <!--GO STACK START-->
 
+> House rules, file template, and project layout contract: [ORGANIZATION.md](/Users/tomslanda/Projects/ORGANIZATION.md)
+
 # fragTrack — Go single-user buy list
 
 One Go process (`app/`, flat `package main`): stdlib `net/http` + `html/template`, SQLite file on a Railway Volume. No ORM, no migration framework, no frontend build step.
