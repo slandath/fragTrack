@@ -292,10 +292,9 @@ exactly as the Bootstrap framework prescribes in its own
 documentation: the official bundle from the same CDN, driven through
 documented `data-*` attributes and documented initialization. No
 Tailwind, no custom design system, no frontend build step, and no
-hand-written JavaScript for anything a Bootstrap component provides.
-JavaScript for a need no Bootstrap component covers is flagged for the
-owner (`needs-owner`) before it's written (amended 2026-12-30, owner;
-see the `bootstrap-ui` skill). Components in use include tables or
+JavaScript where CSS or a Bootstrap component would do the job. Other
+JavaScript is fine (amended 2026-12-30, owner; see the `bootstrap-ui`
+skill). Components in use include tables or
 list groups for price rows, badges for `ok/failed/blocked/never-checked`
 statuses, spinners
 and placeholders for pending rows, alerts for blocked retailers, the

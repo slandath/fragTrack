@@ -64,9 +64,9 @@ the 10ML reference panel, and its bookmarks.
 ## Out of scope
 
 - Owned semantics and the `Store` interface are unchanged.
-- No new fields, no new routes, and no hand-written JavaScript.
-  Bootstrap's own bundle is allowed (amended 2026-12-30; see spec 09
-  Frontend).
+- No new fields and no new routes. Bootstrap's own bundle is allowed,
+  and no JavaScript where CSS or a Bootstrap component would do (amended
+  2026-12-30; see spec 09 Frontend).
 
 ## Acceptance
 

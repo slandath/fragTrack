@@ -18,7 +18,7 @@ One Go process (`app/`, flat `package main`): stdlib `net/http` + `html/template
 - Schema evolves additively only: idempotent `CREATE TABLE IF NOT EXISTS` + guarded `ALTER TABLE`, keyed to `meta(version)`. Anything non-additive ships as a named one-off file, never a startup rewrite.
 - Money is integer minor units, never floats. Link validation (http/https, host required, no credentials, exact-URL dedupe) is enforced server-side; forms mirror it for UX only.
 - Frontend is server-rendered templates + Bootstrap 5.3.3 from the CDN: the CSS and the official JS bundle (`app/templates/theme.html`). No frontend build step.
-- Build UI from Bootstrap components first. Load the `bootstrap-ui` skill before designing a page or changing templates. Bootstrap's own JavaScript (the bundle, its `data-bs-*` attributes, documented initialization) is allowed. Hand-rolled JavaScript for anything Bootstrap provides is not. A feature that needs JavaScript Bootstrap doesn't provide gets flagged for the owner with `needs-owner`, not written silently.
+- Build UI from Bootstrap components first. Load the `bootstrap-ui` skill before designing a page or changing templates. Bootstrap's own JavaScript (the bundle, its `data-bs-*` attributes, documented initialization) is allowed. Other JavaScript is fine where it's needed, but never where CSS (Bootstrap's classes or plain CSS) or a Bootstrap component would do the job.
 - `app/Dockerfile` builds from the repo root; mount the volume at the data dir and point `DATA_PATH` at the file inside it. The volume is persistence, not backup — only checkpointed copies (`PRAGMA wal_checkpoint` first) are trustworthy.
 
 ## Landmines
@@ -55,7 +55,7 @@ Every change follows `docs/specs/agent-pr-workflow.md`, whichever spec is active
 
 Load the relevant skill under `.agents/skills/` when working on these areas. Before any UI work, load `bootstrap-ui`. For template changes, its **Bootstrap components** list goes in the PR body:
 
-- `bootstrap-ui` — Required for UI work: picks the Bootstrap 5.3 component for each interaction, sets the JavaScript rule (Bootstrap's own JS yes, hand-rolled no, gaps flagged `needs-owner`), and runs the pre-handoff component check.
+- `bootstrap-ui` — Required for UI work: picks the Bootstrap 5.3 component for each interaction, sets the JavaScript rule (CSS or a Bootstrap component first; JavaScript only for what they can't do), and runs the pre-handoff component check.
 - `bootstrap-components`, `bootstrap-forms` — Vendored third-party Bootstrap 5.3 reference: component and form patterns with copyable markup (provenance in `.agents/skills/SOURCE.md`; `bootstrap-ui` wins on conflict).
 
 ## Go MCP (official)
