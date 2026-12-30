@@ -18,8 +18,10 @@ the 10ML reference panel, and its bookmarks.
 
 1. One fragrance, one detail page: 10ML reference info plus its
    e-commerce bookmarks, nothing else.
-2. Bookmarks sit under a native `<details>` collapsible — no JS
-   bundle, same precedent as the 10ML panel.
+2. Bookmarks sit in a collapsible section. Superseded by #101 and the
+   2026-12-30 owner amendment: it's the Bootstrap accordion on the
+   detail page (Bookmarks plus the 10ML panel, driven by the official
+   bundle), not a native `<details>`.
 3. The wish list (`GET /`) is the not-owned overview: brand, name,
    size, link into each detail page. No per-row status — presence
    on the wish list means not owned.
@@ -37,7 +39,9 @@ the 10ML reference panel, and its bookmarks.
   links to `/?owned=true`. The add form keeps its owned toggle.
 - Detail page keeps the edit form including the owned toggle, the
   `refinfo` panel unchanged, and the add-link form. The bookmark
-  rows move inside `<details><summary>Bookmarks (n)</summary>`.
+  rows move inside the Bookmarks item of the detail-page Bootstrap
+  accordion, headed `Bookmarks (n)` (originally a `<details>`; see
+  Goal 2).
 - After fragrance create or edit, redirect to that fragrance's
   detail page (so a just-saved row is always visible, including
   one that just left the wish list). Link add/remove redirects
@@ -60,7 +64,9 @@ the 10ML reference panel, and its bookmarks.
 ## Out of scope
 
 - Owned semantics and the `Store` interface are unchanged.
-- No new fields, no new routes, no JavaScript.
+- No new fields, no new routes, and no hand-written JavaScript.
+  Bootstrap's own bundle is allowed (amended 2026-12-30; see spec 09
+  Frontend).
 
 ## Acceptance
 

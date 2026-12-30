@@ -290,13 +290,18 @@ announced. Cheapest-first order renders after the terminal
 CSS is Bootstrap CSS via CDN stylesheet link. JavaScript is allowed
 exactly as the Bootstrap framework prescribes in its own
 documentation: the official bundle from the same CDN, driven through
-documented `data-*` attributes (currently the detail-page accordion).
-No Tailwind, no custom design system, no frontend build step, and no
-hand-written application JavaScript. Used components are tables or
+documented `data-*` attributes and documented initialization. No
+Tailwind, no custom design system, no frontend build step, and no
+hand-written JavaScript for anything a Bootstrap component provides.
+JavaScript for a need no Bootstrap component covers is flagged for the
+owner (`needs-owner`) before it's written (amended 2026-12-30, owner;
+see the `bootstrap-ui` skill). Components in use include tables or
 list groups for price rows, badges for `ok/failed/blocked/never-checked`
 statuses, spinners
-and placeholders for pending rows, alerts for blocked retailers, and
-standard form controls.
+and placeholders for pending rows, alerts for blocked retailers, the
+detail-page accordion, and standard form controls. That list describes
+current use and is not an allowlist: any Bootstrap 5.3 component is
+available.
 
 ### Deployment (locked): Railway, one service, one volume
 

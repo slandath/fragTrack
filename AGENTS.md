@@ -17,7 +17,8 @@ One Go process (`app/`, flat `package main`): stdlib `net/http` + `html/template
 - All persistence goes through the `Store` interface behind hand-written SQL (`database/sql`, cgo-free driver). GORM and migration frameworks are excluded by decision, not oversight.
 - Schema evolves additively only: idempotent `CREATE TABLE IF NOT EXISTS` + guarded `ALTER TABLE`, keyed to `meta(version)`. Anything non-additive ships as a named one-off file, never a startup rewrite.
 - Money is integer minor units, never floats. Link validation (http/https, host required, no credentials, exact-URL dedupe) is enforced server-side; forms mirror it for UX only.
-- Frontend is server-rendered templates + Bootstrap CDN. No JS bundle; the only async interaction is the compare-run event stream.
+- Frontend is server-rendered templates + Bootstrap 5.3.3 from the CDN: the CSS and the official JS bundle (`app/templates/theme.html`). No frontend build step.
+- Build UI from Bootstrap components first. Load the `bootstrap-ui` skill before designing a page or changing templates. Bootstrap's own JavaScript (the bundle, its `data-bs-*` attributes, documented initialization) is allowed. Hand-rolled JavaScript for anything Bootstrap provides is not. A feature that needs JavaScript Bootstrap doesn't provide gets flagged for the owner with `needs-owner`, not written silently.
 - `app/Dockerfile` builds from the repo root; mount the volume at the data dir and point `DATA_PATH` at the file inside it. The volume is persistence, not backup — only checkpointed copies (`PRAGMA wal_checkpoint` first) are trustworthy.
 
 ## Landmines
@@ -49,6 +50,13 @@ Every change follows `docs/specs/agent-pr-workflow.md`, whichever spec is active
 - Specs live in `docs/specs/<n>-<feature>.md`. `docs/specs/active.md` names the governing spec and is source of truth for scope and acceptance.
 - Read `docs/specs/active.md` first. Implement exactly what it points to; on conflict, the active spec wins over chat and prior code.
 - Small scope changes inside an accepted spec (clarification, edge case, small UI tweak) are yours: edit the spec, mark the line "agent decision, PR #n", and list it in the PR. Bigger ones need owner approval (`docs/specs/agent-pr-workflow.md`, step 9). No build starts without an active spec.
+
+## Skills
+
+Load the relevant skill under `.agents/skills/` when working on these areas. Before any UI work, load `bootstrap-ui`. For template changes, its **Bootstrap components** list goes in the PR body:
+
+- `bootstrap-ui` — Required for UI work: picks the Bootstrap 5.3 component for each interaction, sets the JavaScript rule (Bootstrap's own JS yes, hand-rolled no, gaps flagged `needs-owner`), and runs the pre-handoff component check.
+- `bootstrap-components`, `bootstrap-forms` — Vendored third-party Bootstrap 5.3 reference: component and form patterns with copyable markup (provenance in `.agents/skills/SOURCE.md`; `bootstrap-ui` wins on conflict).
 
 ## Go MCP (official)
 
