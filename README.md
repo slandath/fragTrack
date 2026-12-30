@@ -17,7 +17,7 @@ One Go process serves the pages and stores the data. There is no price tracking,
 
 - **Backend:** Go with the standard library only (`net/http`, `html/template`, `encoding/json`, `database/sql`).
 - **Storage:** one SQLite file (cgo-free pure-Go driver) on a Railway Volume, behind a small `Store` interface. No ORM, no migration framework.
-- **Frontend:** server-rendered HTML with Bootstrap CSS via CDN. No JavaScript framework, no build step.
+- **Frontend:** server-rendered HTML with Bootstrap 5.3 (CSS and its JS bundle) via CDN, built from Bootstrap components. No JavaScript framework, no build step.
 - **Live code:** `app/` — the Go service. (The retired Node stack was removed from the repo — see [Remove legacy Node stack files from the repo · #78](https://github.com/slandath/fragTrack/issues/78). History survives in git and specs 01–08.)
 
 ## Run Locally
